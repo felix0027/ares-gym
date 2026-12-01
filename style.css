@@ -365,3 +365,90 @@ svg.lc{width:100%;height:auto;display:block}
 .row.top>div:first-child{min-width:0}
 #heatCard .section-title{white-space:nowrap}
 @media(max-width:430px){.legend span{display:none}}
+
+/* ---------- refinamento visual (tipografia, ritmo e componentes) ---------- */
+*{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+body{font-weight:450;line-height:1.45;background:radial-gradient(900px 420px at 85% -120px,var(--ac-soft),transparent 70%) no-repeat,var(--bg);background-attachment:fixed}
+h1,h2,h3{text-wrap:balance}
+.page>div:first-child>.eyebrow{color:var(--ac2);display:flex;align-items:center;gap:8px}
+.page>div:first-child>.eyebrow::before{content:"";width:14px;height:2px;border-radius:2px;background:var(--ac)}
+.page-title{font-size:clamp(30px,6vw,38px);letter-spacing:-.055em}
+.section-title{letter-spacing:-.025em}
+.page:not(.hidden){animation:pageIn .38s cubic-bezier(.2,.7,.2,1) both}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.page:not(.hidden){animation:none}}
+
+.logo{background:linear-gradient(145deg,#fff,#d9d9de);box-shadow:0 8px 24px var(--ac-soft),0 0 0 1px #ffffff30 inset}
+[data-theme=light] .logo{background:linear-gradient(145deg,#1b1b1f,#050506);color:#fff}
+.brand h1{font-size:14.5px}
+.icon-btn,.back{background:var(--s1);box-shadow:0 1px 0 #ffffff06 inset}
+.icon-btn:hover{border-color:var(--line2)}
+
+.btn{box-shadow:0 1px 0 #ffffff55 inset,0 6px 16px #0000002e;letter-spacing:-.01em}
+.btn.secondary,.btn.ghost,.btn.danger{box-shadow:none}
+.btn.secondary:hover,.btn.ghost:hover{border-color:var(--ac-line);opacity:1}
+.hero .btn,[data-act=finish].btn{background:linear-gradient(135deg,var(--ac),var(--ac2));color:var(--on-ac);border-color:transparent;box-shadow:0 10px 26px var(--ac-soft),0 1px 0 #ffffff40 inset}
+.hero{background:linear-gradient(160deg,color-mix(in srgb,var(--s1) 100%,#fff 3%),var(--s1) 55%);border-radius:28px}
+.hero h2::first-letter,#wTitle::first-letter{text-transform:uppercase}
+.hero h2{text-wrap:balance}
+
+.stat,.kpi{transition:border-color .2s,transform .2s}
+.stat:hover,.kpi:hover{border-color:var(--line2)}
+.stat .value{font-size:32px}
+.stat .label{color:var(--mut)}
+.wd{background:var(--bg)}
+.card.link:hover,.urow:hover{border-color:var(--ac-line)}
+.meal-row{padding:14px 0}
+.exercise{border-radius:22px}
+.exercise .ex-head h3{letter-spacing:-.025em}
+.empty{background:linear-gradient(180deg,var(--s1),transparent);border-radius:18px}
+.sheet-body{box-shadow:0 -20px 60px #0009}
+.tag{background:var(--s2)}
+.badge.plain{background:var(--ac-soft);color:var(--ac2);border:1px solid var(--ac-line)}
+
+/* login */
+.auth{background:radial-gradient(700px 380px at 50% -80px,var(--ac-soft),transparent 70%) no-repeat,var(--bg)}
+.auth-card>.logo{position:relative;margin-bottom:12px}
+.auth-card>.logo::after{content:"ARES GYM";position:absolute;left:calc(100% + 14px);top:7px;white-space:nowrap;font-size:17px;font-weight:850;letter-spacing:.22em;color:var(--text)}
+.auth-card>.logo::before{content:"Treino · Dieta · Evolução";position:absolute;left:calc(100% + 14px);bottom:7px;white-space:nowrap;font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--mut)}
+@media(min-width:600px){.auth-card{max-width:420px;background:var(--s1);border:1px solid var(--line);border-radius:28px;padding:34px 30px;box-shadow:var(--shadow)}}
+.linkbtn:hover{color:var(--ac2)}
+
+/* modais em telas largas */
+@media(min-width:700px){.sheet{align-items:center;padding:24px}.sheet-body{border-radius:26px;max-height:86dvh;padding-bottom:26px}}
+
+/* computador: menu lateral e área de conteúdo mais larga */
+@media(min-width:1024px){
+ :root{--side:248px}
+ .nav{top:0;right:auto;bottom:0;width:var(--side);padding:30px 14px 22px;border-top:0;border-right:1px solid var(--line);background:linear-gradient(180deg,var(--s1),var(--bg));backdrop-filter:none;display:flex;flex-direction:column}
+ .nav::before{content:"ARES GYM";display:block;font-size:15px;font-weight:850;letter-spacing:.22em;padding:4px 14px 30px;color:var(--text)}
+ .nav-inner{max-width:none;margin:0;width:100%;display:grid;grid-auto-flow:row;grid-auto-columns:auto;gap:4px;align-content:start}
+ .nav button{display:flex;align-items:center;justify-content:flex-start;gap:12px;font-size:14px;font-weight:650;padding:5px 12px 5px 5px;border-radius:15px;text-align:left}
+ .nav button:hover{background:var(--s2);color:var(--text)}
+ .nav button .ib{width:38px;height:38px;border-radius:12px;background:var(--s2)}
+ .nav button.active{background:var(--ac-soft);box-shadow:inset 0 0 0 1px var(--ac-line)}
+ .nav button.active .ib{background:var(--ac);color:var(--on-ac);box-shadow:none}
+ .app{max-width:none;margin:0;padding:0 48px 56px calc(var(--side) + 48px)}
+ header,main{max-width:900px;margin-left:auto;margin-right:auto}
+ header{padding:30px 0 22px;justify-content:flex-end}
+ header .brand{display:none}
+ header .back{margin-right:auto}
+ .restbar{left:calc(var(--side) + 28px);right:auto;bottom:24px;width:min(520px,calc(100vw - var(--side) - 56px));margin:0}
+ .toast{bottom:32px;left:calc(50% + var(--side) / 2)}
+ .stats,.kpis{gap:14px}
+ .page{gap:18px}
+ .hero{padding:38px 36px}
+ .libgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(min-width:1100px){
+ #page-progress{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ #page-progress>.ph,#page-progress>.rangebar,#page-progress>.kpis,#page-progress>#heatCard,#page-progress>:last-child{grid-column:1/-1}
+}
+.heatwrap{max-width:560px;width:100%;margin:0 auto}
+@media(min-width:1024px){
+ .nav button{color:var(--mut)}
+ .nav button:hover{color:var(--text)}
+ .nav button.active{color:var(--text)}
+ .nav button .ib{background:transparent;border:1px solid var(--line)}
+ .nav button.active .ib{border-color:transparent}
+}

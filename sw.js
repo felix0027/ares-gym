@@ -39,7 +39,7 @@ self.addEventListener('fetch', e => {
   }
 
   // Biblioteca de exercícios (GitHub) e SDK do Firebase: usa o cache e atualiza em segundo plano.
-  if (url.hostname === 'raw.githubusercontent.com' || url.hostname === 'www.gstatic.com') {
+  if (url.hostname === 'raw.githubusercontent.com' || url.hostname === 'www.gstatic.com' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(
       caches.open(MEDIA).then(async c => {
         const cached = await c.match(req);
