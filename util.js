@@ -40,17 +40,27 @@ export const ic = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" vie
 /* ---------- gráfico de linha ---------- */
 const dlabel = k => { const [, m, d] = k.split('-'); return d + '/' + m };
 export const dayLabel = dlabel;
-export function lineChart(pts, unit) {
+// escala "redonda" (ex.: 85 / 88 / 91) para o eixo Y
+function niceScale(min, max) {
+  if (min === max) { min -= 1; max += 1 }
+  const raw = (max - min) / 2, mag = Math.pow(10, Math.floor(Math.log10(raw))), steps = [1, 2, 3, 4, 5, 10].map(m => m * mag);
+  let step = steps.find(s => s >= raw) || steps[steps.length - 1];
+  let lo = Math.floor(min / step) * step;
+  while (lo + 2 * step < max - 1e-9) { const i = steps.indexOf(step); step = steps[i + 1] || step * 2; lo = Math.floor(min / step) * step }
+  return { lo, hi: lo + 2 * step, step };
+}
+export function lineChart(pts, unit, o = {}) {
   if (!pts.length) return '';
-  const W = 320, H = 150, pl = 36, pr = 12, pt = 14, pb = 24;
-  let min = Math.min(...pts.map(p => p.v)), max = Math.max(...pts.map(p => p.v));
-  if (min === max) { min -= 1; max += 1 } const padv = (max - min) * .15; min -= padv; max += padv;
-  const x = i => pl + (pts.length === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (pts.length - 1)), y = v => pt + (1 - (v - min) / (max - min)) * (H - pt - pb);
+  if (pts.length < 2) return `<div class="chart-empty"><div class="one">${fmt(pts[0].v)}${esc(o.suffix || '')}<small>${esc(pts[0].l)}</small></div><p>${esc(o.empty || 'Registre mais 1 vez para traçar sua linha de evolução.')}</p></div>`;
+  const W = 320, H = 150, pl = 36, pr = 14, pt = 16, pb = 24, gid = o.id || 'ga';
+  const sc = niceScale(Math.min(...pts.map(p => p.v)), Math.max(...pts.map(p => p.v))), min = sc.lo, max = sc.hi;
+  const x = i => pl + i * (W - pl - pr) / (pts.length - 1), y = v => pt + (1 - (v - min) / (max - min)) * (H - pt - pb);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(' ');
   const area = line + ` L${x(pts.length - 1).toFixed(1)} ${H - pb} L${x(0).toFixed(1)} ${H - pb} Z`;
-  let g = ''; [0, .5, 1].forEach(t => { const v = min + (max - min) * t, yy = y(v); g += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}"/><text class="ax" x="${pl - 5}" y="${yy + 3}" text-anchor="end">${fmt(v, 1)}</text>` });
+  let g = ''; [0, .5, 1].forEach(t => { const v = min + (max - min) * t, yy = y(v); g += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}"/><text class="ax" x="${pl - 6}" y="${yy + 3}" text-anchor="end">${fmt(v, 1)}</text>` });
   const lbls = pts.map((p, i) => (i === 0 || i === pts.length - 1 || (pts.length > 4 && i === Math.floor(pts.length / 2))) ? `<text class="ax" x="${x(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}">${esc(p.l)}</text>` : '').join('');
-  return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de ${esc(unit)}"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>${g}<path class="ar" d="${area}"/><path class="ln" d="${line}"/>${pts.map((p, i) => `<circle class="pt" cx="${x(i)}" cy="${y(p.v)}" r="3.5"/>`).join('')}${lbls}</svg>`;
+  const lastP = pts[pts.length - 1];
+  return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de ${esc(unit)}"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>${g}<path class="ar" fill="url(#${gid})" d="${area}"/><path class="ln" d="${line}"/>${pts.map((p, i) => `<circle class="pt${i === pts.length - 1 ? ' last' : ''}" cx="${x(i)}" cy="${y(p.v)}" r="${i === pts.length - 1 ? 4.5 : 3.5}"/>`).join('')}</svg>`;
 }
 
 /* ---------- dicionários (PT-BR) ---------- */

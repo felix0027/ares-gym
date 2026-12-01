@@ -5,6 +5,7 @@ import { initializeFirestore, getFirestore, persistentLocalCache, persistentMult
 import { $, esc, num, fmt, pad, keyOf, todayKey, parseKey, mondayOf, normalize, ago, uid, mmss, clean, initial, ic, lineChart, dayLabel, mus, eqp, LV, CAT, FORCE, MUSCLE_CHIPS, X, loadDB, retryDB, searchDB, scoreEx, rank, toGroups, exName, exInstr, hasPT, exFor, demoHTML } from './util.js';
 import * as E from './extras.js';
 import * as F from './features.js';
+import * as EV from './evolution.js';
 
 window.__ares = 1;
 // lê as chaves sem quebrar o app se o arquivo estiver faltando ou mal colado
@@ -53,7 +54,7 @@ const TEMPLATE = {
   'Sábado · Opcional': [['Tríceps francês', '2', '10–12'], ['Tríceps corda', '2', '10–15'], ['Rosca direta barra W', '3', '8–12'], ['Rosca martelo', '2', '10–12'], ['Mesa flexora', '2', '10–15'], ['Panturrilha sentado', '3', '12–15']]
 };
 const templatePlan = () => ({ days: Object.entries(TEMPLATE).map(([name, l]) => ({ id: uid(), name, exercises: l.map(([n, s, r]) => ({ id: uid(), name: n, sets: s, reps: r, note: '', lib: '' })) })) });
-const freshState = () => ({ v: 3, weights: [], foods: [], foodDate: todayKey(), proteinGoal: 130, proteinLog: {}, recentFoods: [], drafts: {}, settings: { autoRest: true, rest: 90 }, mealsDone: {}, doneDays: {} });
+const freshState = () => ({ v: 3, weights: [], foods: [], foodDate: todayKey(), proteinGoal: 130, proteinLog: {}, recentFoods: [], drafts: {}, settings: { autoRest: true, rest: 90 }, mealsDone: {}, doneDays: {}, measures: [] });
 
 const AERR = {
   'auth/invalid-credential': 'Login ou senha incorretos.', 'auth/wrong-password': 'Login ou senha incorretos.', 'auth/user-not-found': 'Login ou senha incorretos.', 'auth/invalid-email': 'Login inválido.',
@@ -71,7 +72,7 @@ function splash(m) { $('splashMsg').textContent = m || ''; showScreen('splash') 
 function toast(msg) { const o = document.querySelector('.toast'); if (o) o.remove(); const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 2600) }
 function openSheet(html) { $('sheetBody').innerHTML = '<div class="sheet-handle"></div>' + html; $('sheet').classList.remove('hidden'); document.body.style.overflow = 'hidden'; $('sheetBody').scrollTop = 0 }
 function closeSheet() { F.onSheetClose(); $('sheet').classList.add('hidden'); $('sheetBody').innerHTML = ''; document.body.style.overflow = ''; if (me) { if (subj && page === 'home') renderHome(); else if (!subj && page === 'students') paintStudents() } }
-function setTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('aresTheme', t) } catch { } const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f5f5f3' : '#0b0b0c' }
+function setTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('aresTheme', t) } catch { } const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f5f5f3' : '#09090b' }
 
 /* ============ login ============ */
 function renderAuth(mode = 'login', msg = '', ok = '') {
@@ -477,38 +478,13 @@ function renderLibResults() {
 }
 
 /* ============ evolução ============ */
-function exerciseSeries(name) {
-  const k = normalize(name), pts = [];
-  subj.sessions.forEach(s => { const en = s.entries.find(e => normalize(e.exercise) === k); if (!en) return; const sd = en.setsData && en.setsData.length ? en.setsData : [{ kg: num(en.load), reps: num(en.reps) }]; const l = Math.max(...sd.map(x => num(x.kg))); if (l > 0) pts.push({ v: l, l: dayLabel(s.day), rm: sd.reduce((m, x) => Math.max(m, est1RM(num(x.kg), num(x.reps))), 0) }) });
-  return pts;
-}
-function renderProgress() {
-  const self = subj.self; $('pEyebrow').textContent = self ? 'Dados reais, evolução real' : 'Acompanhamento do aluno';
-  const ws = weekStats(), totalVol = subj.sessions.reduce((s, x) => s + (x.volume || 0), 0);
-  $('progStats').innerHTML = `<div class="stat"><div class="label">TREINOS</div><div class="value">${subj.sessions.length}</div><div class="sub">no total</div></div><div class="stat"><div class="label">SEQUÊNCIA</div><div class="value">${weekStreak()}</div><div class="sub">semanas seguidas</div></div><div class="stat"><div class="label">VOLUME TOTAL</div><div class="value">${fmt(totalVol / 1000, 1)}t</div><div class="sub">${fmt(ws.vol, 0)} kg nesta semana</div></div><div class="stat"><div class="label">RECORDES</div><div class="value">${subj.sessions.reduce((s, x) => s + (x.prs ? x.prs.length : 0), 0)}</div><div class="sub">de carga batidos</div></div>`;
-  const days = sessionDays(), mon = mondayOf(new Date()); mon.setDate(mon.getDate() - 77); let h = '';
-  for (let w = 0; w < 12; w++)for (let d = 0; d < 7; d++) { const dt = new Date(mon); dt.setDate(dt.getDate() + w * 7 + d); const k = keyOf(dt), c = days[k] || 0; h += `<i class="${c >= 2 ? 'l2' : c === 1 ? 'l1' : ''} ${dt > new Date() ? 'fut' : ''}" title="${k}"></i>` }
-  $('heat').innerHTML = h;
-  const names = [...new Set(subj.sessions.flatMap(s => s.entries.filter(e => num(e.load) > 0 || (e.setsData && e.setsData.some(x => num(x.kg) > 0))).map(e => e.exercise)))].sort((a, b) => a.localeCompare(b)), cur = $('exSel').value;
-  $('exSel').innerHTML = names.length ? names.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('') : '<option value="">Nenhum exercício registrado</option>'; renderExChart();
-  const w = S().weights.slice(-12); $('weightChart').innerHTML = lineChart(w.map(x => ({ v: Number(x.weight), l: dayLabel(x.date) })), 'peso corporal'); $('weightEmpty').classList.toggle('hidden', w.length > 0);
-  $('bwRow').classList.toggle('hidden', !self); $('undoWeightWrap').classList.toggle('hidden', !self || !w.length); $('cSettings').classList.toggle('hidden', !self); $('cBackup').classList.toggle('hidden', !self);
-  const notes = []; subj.sessions.slice().reverse().slice(0, 30).forEach(s => { if (s.note) notes.push({ d: s.date, t: s.name, x: s.note }); (s.entries || []).forEach(e => { if (e.note) notes.push({ d: s.date, t: e.exercise, x: e.note }) }) });
-  $('notesList').innerHTML = notes.slice(0, 10).map(n => `<div class="meal-row"><div><strong>${esc(n.t)}</strong><small>${new Date(n.d).toLocaleDateString('pt-BR')} · ${esc(n.x)}</small></div></div>`).join('') || '<div class="empty">As anotações feitas nos treinos aparecem aqui.</div>';
-  $('historyCount').textContent = subj.sessions.length + ' sessões';
-  $('historyList').innerHTML = subj.sessions.slice().reverse().slice(0, 15).map(s => `<div class="meal-row"><div><strong>${esc(s.name)}${(s.prs && s.prs.length) ? ' · recorde' : ''}</strong><small>${new Date(s.date).toLocaleDateString('pt-BR')} · ${s.entries.filter(e => e.done).length}/${s.entries.length} exercícios${s.volume ? ' · ' + fmt(s.volume, 0) + ' kg' : ''}</small></div><button class="btn small ghost" data-act="viewSession" data-id="${esc(s.id)}">Ver</button></div>`).join('') || '<div class="empty">Os treinos concluídos aparecerão aqui.</div>';
-  if (self) { $('setAuto').checked = !!S().settings.autoRest; $('setRest').innerHTML = [30, 45, 60, 90, 120, 150, 180, 240].map(s => `<option value="${s}" ${s === S().settings.rest ? 'selected' : ''}>${Math.floor(s / 60)}:${pad(s % 60)}</option>`).join('') }
-}
-function renderExChart() {
-  const n = $('exSel').value, box = $('exChart'), info = $('exInfo'); if (!n) { box.innerHTML = '<div class="empty">Conclua treinos com carga registrada para ver a evolução.</div>'; info.textContent = ''; return }
-  const pts = exerciseSeries(n).slice(-12); box.innerHTML = lineChart(pts, 'carga de ' + n); const best = Math.max(...pts.map(p => p.v)), rm = Math.max(...pts.map(p => p.rm));
-  info.innerHTML = `Maior carga: <b style="color:var(--text)">${fmt(best)} kg</b> · 1RM estimado: <b style="color:var(--text)">${fmt(rm, 0)} kg</b> · ${pts.length} registro${pts.length === 1 ? '' : 's'}`;
-}
+const renderProgress = () => EV.renderProgress();
 async function importData(x) {
   const have = new Set(subj.sessions.map(s => s.date)), fresh = (x.sessions || []).filter(s => s && s.date && Array.isArray(s.entries) && !have.has(s.date));
   for (let i = 0; i < fresh.length; i += 400) { const b = writeBatch(db); fresh.slice(i, i + 400).forEach(s => { const r = doc(collection(db, 'users', subj.uid, 'sessions')), o = clean({ ...s }); delete o.id; b.set(r, o); subj.sessions.push({ ...o, id: r.id }) }); await b.commit() }
   subj.sessions.sort((a, b) => a.date.localeCompare(b.date)); const ws = S().weights;
   (x.weights || []).forEach(w => { if (w && w.date && Number(w.weight) && !ws.some(q => q.date === w.date)) ws.push({ date: w.date, weight: Number(w.weight) }) }); ws.sort((a, b) => a.date.localeCompare(b.date));
+  const ms = S().measures || (S().measures = []); (x.measures || []).forEach(m => { if (m && m.date && !ms.some(q => q.date === m.date)) ms.push(m) }); ms.sort((a, b) => a.date.localeCompare(b.date));
   saveStateNow(); return fresh.length;
 }
 
@@ -606,6 +582,8 @@ function renderAccount() {
   <div class="card"><div class="profile"><div class="avatar lg">${esc(initial(me.name))}</div><div><h2>${esc(me.name)}</h2><p>${esc(loginOf(me.email))}</p><span class="badge plain">${ROLE[me.role]}</span></div></div></div>
   <div class="card stack"><h3 class="section-title">Aparência</h3><div class="seg"><button class="${dark ? 'on' : ''}" data-act="theme" data-t="dark">Escuro</button><button class="${dark ? '' : 'on'}" data-act="theme" data-t="light">Claro</button></div></div>
   <div class="card stack"><h3 class="section-title">Alterar senha</h3><div class="field"><label>SENHA ATUAL</label><input id="pwCur" class="wide-input" type="password" autocomplete="current-password"></div><div class="field"><label>NOVA SENHA (MÍNIMO 6)</label><input id="pwNew" class="wide-input" type="password" autocomplete="new-password"></div><div class="auth-err" id="pwErr"></div><button class="btn secondary" data-act="changePw">Atualizar senha</button></div>
+  ${selfRole(me.role) && subj && subj.self ? `<div class="card stack"><h3 class="section-title">Ajustes do treino</h3><label class="switch"><span>Iniciar descanso ao marcar uma série</span><input type="checkbox" id="setAuto" ${S().settings.autoRest ? 'checked' : ''}></label><div class="row"><span style="font-size:13.5px;font-weight:650">Descanso padrão</span><select id="setRest" class="sel" style="width:110px">${[30, 45, 60, 90, 120, 150, 180, 240].map(s => `<option value="${s}" ${s === S().settings.rest ? 'selected' : ''}>${Math.floor(s / 60)}:${pad(s % 60)}</option>`).join('')}</select></div></div>
+  <div class="card stack"><h3 class="section-title">Backup dos dados</h3><p class="muted" style="font-size:12.5px;line-height:1.6">Seus dados ficam salvos na sua conta. Se quiser, exporte uma cópia ou importe um backup antigo do ARES GYM.</p><div class="footer-actions"><button class="btn secondary" data-act="export">Exportar backup</button><label class="btn ghost" style="display:inline-flex;align-items:center">Importar backup<input type="file" accept="application/json" style="display:none" id="importFile"></label></div></div>` : ''}
   ${me.role === 'admin' ? `<div class="card stack"><h3 class="section-title">Cadastro livre</h3><label class="switch"><span>Permitir que pessoas criem conta para treinar sozinhas</span><input type="checkbox" id="soloToggle" ${soloOn ? 'checked' : ''}></label><p class="notice">Quando ligado, a tela de login mostra “Criar conta”. Quem entra assim não tem professor.</p></div>` : ''}
   <button class="btn ghost block" data-act="logout">Sair da conta</button>`;
 }
@@ -695,7 +673,7 @@ const ACT = {
   delSession: d => { if (!confirm('Excluir este treino do histórico?')) return; deleteDoc(doc(db, 'users', subj.uid, 'sessions', d.id)).catch(e => toast(errMsg(e))); subj.sessions = subj.sessions.filter(s => s.id !== d.id); saveSummary(); closeSheet(); rerender() },
   saveWeight: () => { const v = num($('bodyWeight').value); if (!v || v < 1 || v > 500) { alert('Digite um peso válido em kg.'); return } const k = todayKey(), ex = S().weights.find(w => w.date === k); if (ex) ex.weight = v; else S().weights.push({ date: k, weight: v }); S().weights.sort((a, b) => a.date.localeCompare(b.date)); saveStateNow(); $('bodyWeight').value = ''; renderProgress(); toast('Peso salvo!') },
   undoWeight: () => { S().weights.pop(); saveStateNow(); renderProgress() },
-  export: () => { const x = { exportedAt: new Date().toISOString(), sessions: subj.sessions.map(s => { const o = { ...s }; delete o.id; return o }), weights: S().weights, proteinLog: S().proteinLog }; const url = URL.createObjectURL(new Blob([JSON.stringify(x, null, 2)], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = 'ares-gym-backup-' + todayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000) },
+  export: () => { const x = { exportedAt: new Date().toISOString(), sessions: subj.sessions.map(s => { const o = { ...s }; delete o.id; return o }), weights: S().weights, measures: S().measures || [], proteinLog: S().proteinLog }; const url = URL.createObjectURL(new Blob([JSON.stringify(x, null, 2)], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = 'ares-gym-backup-' + todayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000) },
   importLegacy: async () => { const x = readLegacy(); if (!x) return; try { const n = await importData(x); localStorage.setItem('aresLegacyDone', '1'); toast(n + ' treinos importados!'); renderHome() } catch (e) { toast(errMsg(e)) } },
   skipLegacy: () => { try { localStorage.setItem('aresLegacyDone', '1') } catch { } renderHome() },
   saveGoal: () => { const v = num($('proteinGoal').value); if (!v || v < 1 || v > 500) { alert('Informe uma meta válida.'); return } S().proteinGoal = Math.round(v); saveStateNow(); renderTracker(); toast('Meta atualizada!') },
@@ -716,7 +694,8 @@ const ACT = {
   openTimer: () => timerSheet(), tToggle: () => { ac(); toggleTimer() }, tReset: () => resetTimer(), tDismiss: () => dismissTimer(), tAdd: d => addTime(+d.s), tPreset: d => { ac(); T.label = 'DESCANSO'; T.total = +d.s; T.remaining = +d.s; T.active = true; runTimer() }
 };
 F.init({ db, me: () => me, subj: () => subj, state: () => S(), toast, openSheet, closeSheet, rerender, saveStateNow, saveSummary, findEx, curDay, savePlan, saveDiet, setSel: id => { sel = id }, wake, releaseWake, tone, applyInterval, startTimer: startRest, addPicked });
-Object.assign(ACT, F.ACT);
+EV.init({ subj: () => subj, weekStreak, est1RM, openSheet, toast, saveStateNow });
+Object.assign(ACT, F.ACT, EV.ACT);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const f = ACT[el.dataset.act]; if (f) f(el.dataset, el) });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault(); const fn = FORM[f.dataset.form]; if (fn) fn(f) });
 document.addEventListener('input', e => {
@@ -740,7 +719,7 @@ document.addEventListener('change', e => {
     const list = curDay().exercises, ix = list.findIndex(x => x.id === eid), midGroup = ex.group && list[ix + 1] && list[ix + 1].group === ex.group;
     touch(); saveState(); updateWP(); if (t.checked && S().settings.autoRest && (ty === 'reps' || ty === 'time') && !midGroup) { ac(); startRest(S().settings.rest) }
   }
-  else if (t.id === 'exSel') renderExChart();
+  else if (t.id === 'exSel') EV.renderExChart();
   else if (t.id === 'soloToggle') { setDoc(doc(db, 'meta', 'config'), { soloSignup: t.checked }).then(() => { soloOn = t.checked; toast(t.checked ? 'Cadastro livre ligado.' : 'Cadastro livre desligado.') }).catch(e => { t.checked = !t.checked; toast(errMsg(e)) }) }
   else if (t.id === 'libEquip') { lib.equip = t.value; lib.shown = 24; renderLibResults() } else if (t.id === 'libLevel') { lib.level = t.value; lib.shown = 24; renderLibResults() }
   else if (t.id === 'setAuto') { S().settings.autoRest = t.checked; saveStateNow() } else if (t.id === 'setRest') { S().settings.rest = +t.value; saveStateNow() }

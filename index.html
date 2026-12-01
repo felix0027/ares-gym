@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#09090b">
 <meta name="description" content="ARES GYM — treinos, dietas e evolução com o seu professor.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>ARES GYM</title>
-<script>try{var t=localStorage.getItem('aresTheme')||'dark';document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=t==='light'?'#f5f5f3':'#0b0b0c'}catch(e){}</script>
+<script>try{var t=localStorage.getItem('aresTheme')||'dark';document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=t==='light'?'#f5f5f3':'#09090b'}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -78,15 +78,20 @@
 
  <!-- EVOLUÇÃO -->
  <section id="page-progress" class="page hidden">
-  <div><div class="eyebrow" id="pEyebrow">Dados reais, evolução real</div><h2 class="page-title">Evolução</h2></div>
-  <div class="stats" id="progStats"></div>
-  <div class="card stack"><h3 class="section-title">Constância · 12 semanas</h3><div class="heat" id="heat"></div><div class="notice">Cada quadrado é um dia. Quanto mais claro, mais treinos.</div></div>
-  <div class="card stack"><h3 class="section-title">Carga por exercício</h3><select id="exSel" class="sel"></select><div id="exChart"></div><div id="exInfo" class="notice"></div></div>
-  <div class="card stack" id="cWeight"><h3 class="section-title">Peso corporal</h3><div class="row" id="bwRow"><div class="field" style="flex:1"><label>PESO DE HOJE (KG)</label><input id="bodyWeight" type="number" inputmode="decimal" min="1" max="500" step=".1" placeholder="Ex.: 74.0"></div><button class="btn" style="align-self:end" data-act="saveWeight">Salvar</button></div><div id="weightChart"></div><div id="weightEmpty" class="notice">Nenhum peso registrado ainda.</div><div id="undoWeightWrap"><button class="btn ghost small" data-act="undoWeight">Remover último registro</button></div></div>
+  <div class="ph"><div><div class="eyebrow acc" id="pEyebrow">Dados reais, evolução real</div><h2 class="page-title">Evolução</h2></div><div class="datechip" id="pDates"></div></div>
+  <div class="rangebar" id="rangeBar"></div>
+  <div class="kpis" id="progStats"></div>
+  <div class="card stack" id="heatCard"></div>
+  <div class="card stack" id="muscleCard"></div>
+  <div class="card stack" id="strengthCard"><div class="row"><h3 class="section-title">Carga por exercício</h3><span class="chipx acx">Progresso de força</span></div><select id="exSel" class="sel"></select><div id="exChart"></div><div id="exInfo" class="statline"></div></div>
+  <div class="card stack" id="cWeight">
+   <div class="row top"><div><h3 class="section-title">Corpo &amp; Medidas</h3><p class="muted sm">Acompanhe peso e composição corporal</p></div><button class="linkundo hidden" id="undoWeightBtn" data-act="undoWeight">Desfazer último</button></div>
+   <div class="field" id="bwRow"><label>PESO DE HOJE (KG)</label><div class="inline"><input id="bodyWeight" type="number" inputmode="decimal" min="1" max="500" step=".1" placeholder="Ex.: 74.0"><button class="btn" data-act="saveWeight">Salvar</button></div></div>
+   <div id="weightChart"></div><div id="weightEmpty" class="notice">Nenhum peso registrado ainda.</div><div id="weightDelta" class="notice hidden"></div>
+   <div class="acc-box" id="measAcc"><button class="acc-head" data-act="measToggle"><span class="adot"></span><span>Circunferências Corporais (Cintura, Braço, Coxa)</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="acc-body stack" id="measBody"></div></div>
+  </div>
+  <div class="card stack"><div class="row"><h3 class="section-title">Histórico de treinos</h3><span id="historyCount" class="muted" style="font-size:12px"></span></div><div class="stack" id="historyList"></div><button class="btn ghost small hidden" id="histMore" data-act="histMore"></button></div>
   <div class="card stack"><h3 class="section-title">Anotações recentes</h3><div id="notesList"></div></div>
-  <div class="card stack"><div class="row"><h3 class="section-title">Histórico de treinos</h3><span id="historyCount" class="muted" style="font-size:12px"></span></div><div id="historyList"></div></div>
-  <div class="card stack" id="cSettings"><h3 class="section-title">Ajustes</h3><label class="switch"><span>Iniciar descanso ao marcar uma série</span><input type="checkbox" id="setAuto"></label><div class="row"><span style="font-size:13.5px;font-weight:650">Descanso padrão</span><select id="setRest" class="sel" style="width:110px"></select></div></div>
-  <div class="card stack" id="cBackup"><h3 class="section-title">Backup dos dados</h3><p class="muted" style="font-size:12.5px;line-height:1.6">Seus dados ficam salvos na sua conta. Se quiser, exporte uma cópia ou importe um backup antigo do ARES GYM.</p><div class="footer-actions"><button class="btn secondary" data-act="export">Exportar backup</button><label class="btn ghost" style="display:inline-flex;align-items:center">Importar backup<input type="file" accept="application/json" style="display:none" id="importFile"></label></div></div>
  </section>
 
  <!-- DIETA -->
