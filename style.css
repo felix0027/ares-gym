@@ -74,6 +74,9 @@ main{display:grid;gap:18px}
 .card.link{text-align:left;width:100%;transition:background .15s}
 .card.link:hover{background:var(--s2)}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stats3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stats3 .stat{padding:14px}.stats3 .value{font-size:24px}
+@media(max-width:560px){.stats3{grid-template-columns:1fr}.stats3 .stat{display:flex;align-items:baseline;gap:12px}.stats3 .value{margin-top:0}}
 .stat{padding:16px}
 .stat .label{font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--mut)}
 .stat .value{font-size:30px;font-weight:800;letter-spacing:-.05em;margin-top:10px;line-height:1}
@@ -247,6 +250,7 @@ svg.lc{width:100%;height:auto;display:block}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:4px}
 .seg button{border:0;background:transparent;border-radius:10px;padding:10px;font-size:13px;font-weight:650;color:var(--mut)}
 .seg button.on{background:var(--ac);color:var(--on-ac)}
+.seg3{grid-template-columns:1fr 1fr 1fr}.seg3 button{padding:10px 6px;font-size:12px;line-height:1.25}
 .mealcard{display:grid;gap:10px}
 .mealcard .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .mealcard .mtime{font-size:11px;font-weight:750;letter-spacing:.1em;color:var(--mut)}
