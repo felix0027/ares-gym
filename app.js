@@ -77,6 +77,85 @@ function cleanOldExtraDrafts() {
   if (changed) saveState();
   return changed;
 }
+/* Treino ativo: marcador local (por usuário) para reabrir direto na tela do
+   treino quando o celular bloqueia/recarrega o app no meio da sessão.
+   Guarda ficha, exercício atual, rolagem e descanso. Some ao concluir,
+   descartar ou sair da conta; navegar para outra aba NÃO apaga. */
+const activeWorkoutKey = uid => 'aresActiveWorkout:' + uid;
+function readActiveWorkout() {
+  if (!me) return null;
+  try { const x = JSON.parse(localStorage.getItem(activeWorkoutKey(me.uid))); return x && x.sel ? x : null } catch { return null }
+}
+function clearActiveWorkout(uid) {
+  try { localStorage.removeItem(activeWorkoutKey(uid || (me && me.uid))) } catch { }
+}
+function currentExerciseId() {
+  try {
+    const d = S().drafts[sel] || { sets: {} };
+    const e = allEx().find(x => { const n = nSets(x), a = d.sets[x.id] || []; return !(n > 0 && a.length >= n && a.slice(0, n).every(r => r.done)) });
+    return e ? e.id : null;
+  } catch { return null }
+}
+function saveActiveWorkout(patch, force) {
+  if (!me || !subj || !subj.self || !sel) return;
+  const prev = readActiveWorkout() || {};
+  if (!force && !prev.sel) return; // só atualiza marcador existente; criar é ao iniciar/continuar
+  const same = prev.sel === sel && prev.day === todayKey();
+  const next = {
+    ...(same ? prev : {}), sel, day: todayKey(), updatedAt: Date.now(),
+    eid: currentExerciseId() || (same ? prev.eid : null) || null,
+    scrollY: page === 'workouts' ? Math.round(window.scrollY || 0) : (same ? prev.scrollY || 0 : 0),
+    ...(patch || {})
+  };
+  try { localStorage.setItem(activeWorkoutKey(me.uid), JSON.stringify(next)) } catch { }
+}
+function saveRestState() {
+  const m = readActiveWorkout(); if (!m) return;
+  saveActiveWorkout({ rest: T.active ? { label: T.label, total: T.total, remaining: T.remaining, running: T.running, end: T.running ? T.end : 0 } : null });
+}
+// Ficha válida para restaurar? Existe no plano (ou é o extra de hoje com
+// rascunho), não foi concluída hoje e o marcador é de hoje.
+function validActiveSel(id, markerDay) {
+  if (!id || markerDay !== todayKey()) return false;
+  if (id === extraSelToday()) return !!S().drafts[id];
+  const day = subj.plan.days.find(d => d.id === id);
+  return !!day && !isDayDone(day);
+}
+// Sem marcador (treino começado antes desta atualização ou em outro
+// aparelho): o rascunho iniciado hoje mais recente é o treino ativo.
+function draftActiveSel() {
+  let best = null, bestAt = 0;
+  Object.entries(S().drafts || {}).forEach(([id, d]) => {
+    if (!d || !d.startedAt || keyOf(new Date(d.startedAt)) !== todayKey()) return;
+    if (!validActiveSel(id, todayKey())) return;
+    if (d.startedAt > bestAt) { best = id; bestAt = d.startedAt }
+  });
+  return best;
+}
+// Decide a ficha a restaurar no boot/retorno; null = abrir no Início.
+function restoreActiveWorkout() {
+  if (!me || !subj || !subj.self || !selfRole(me.role)) return null;
+  const m = readActiveWorkout();
+  if (m && validActiveSel(m.sel, m.day)) { sel = m.sel; return m }
+  if (m) clearActiveWorkout();
+  const id = draftActiveSel();
+  if (!id) return null;
+  sel = id; saveActiveWorkout(null, true);
+  return readActiveWorkout();
+}
+// Depois de go('workouts'): volta à rolagem/exercício e retoma o descanso.
+function applyActiveWorkout(m) {
+  if (!m) return;
+  if (m.rest && m.rest.total) {
+    const rem = m.rest.running && m.rest.end ? Math.ceil((m.rest.end - Date.now()) / 1000) : m.rest.remaining;
+    if (rem > 0) { T.label = m.rest.label || 'DESCANSO'; T.total = m.rest.total; T.remaining = Math.min(rem, m.rest.total); T.active = true; if (m.rest.running) runTimer(); else renderTimer() }
+    else saveActiveWorkout({ rest: null }); // descanso acabou com a tela apagada: sem apito atrasado
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (m.scrollY > 0) window.scrollTo({ top: m.scrollY });
+    else if (m.eid) { const el = document.querySelector('.exercise[data-eid="' + CSS.escape(String(m.eid)) + '"]'); if (el) el.scrollIntoView({ block: 'center' }) }
+  }));
+}
 const ROLE = { aluno: 'Aluno', solo: 'Treino próprio', professor: 'Professor', admin: 'Administrador' };
 const selfRole = r => r === 'aluno' || r === 'solo';
 const TEMPLATE = {
@@ -254,7 +333,7 @@ async function boot(user) {
   try {
     if (me.role !== 'aluno') { try { await F.loadMine() } catch { } }
     if (me.role === 'admin') await loadConfig();
-    if (selfRole(me.role)) { await openSubject(me.uid, me, true); setSelDefault(); showScreen('shell'); go('home'); if (me.role === 'aluno') saveSummary() }
+    if (selfRole(me.role)) { await openSubject(me.uid, me, true); const active = restoreActiveWorkout(); if (!active) setSelDefault(); showScreen('shell'); go(active ? 'workouts' : 'home'); if (active) applyActiveWorkout(active); if (me.role === 'aluno') saveSummary() }
     else { await loadUsers(); showScreen('shell'); go(me.role === 'admin' ? 'professors' : 'students') }
   } catch (e) { console.error(e); authFail('Erro ao carregar seus dados: ' + errMsg(e)); return }
   loadDB(() => { rerender(); if (page === 'library') renderLibResults(); paintLibStatus() });
@@ -462,7 +541,7 @@ function updateWP() {
   const st = d && d.startedAt && keyOf(new Date(d.startedAt)) === todayKey() ? d.startedAt : null; if (st) { const sec = Math.floor((Date.now() - st) / 1000); $('wpTime').textContent = Math.floor(sec / 60) + ':' + pad(sec % 60) } else $('wpTime').textContent = 'ainda não iniciado';
 }
 setInterval(updateWP, 1000);
-function touch() { const d = draftOf(); if (!d.startedAt || keyOf(new Date(d.startedAt)) !== todayKey()) d.startedAt = Date.now(); wake() }
+function touch() { const d = draftOf(); if (!d.startedAt || keyOf(new Date(d.startedAt)) !== todayKey()) d.startedAt = Date.now(); saveActiveWorkout(null, true); wake() }
 function finishWorkout() {
   const day = curDay();
   if (!day) return;
@@ -528,6 +607,7 @@ function doFinish(day, d, entries, vol, total, planned, prs) {
 
   subj.sessions.push(sess);
   delete S().drafts[sel];
+  clearActiveWorkout();
   if (day.extraDay) { sel = null; setSelDefault() }
 
   // Impede nova conclusão da mesma ficha do plano no mesmo dia
@@ -914,13 +994,13 @@ function beep() { try { ac();[0, .22, .44].forEach((t, i) => { const o = AC.crea
 function tone(f = 880, ms = 150) { try { ac(); const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.0001, n); g.gain.exponentialRampToValueAtTime(.35, n + .02); g.gain.exponentialRampToValueAtTime(.0001, n + ms / 1000); o.connect(g); g.connect(AC.destination); o.start(n); o.stop(n + ms / 1000 + .05); navigator.vibrate && navigator.vibrate(40) } catch { } }
 function applyInterval(eid, rounds) { const r = setRow(eid, 0); r.rounds = String(rounds); r.done = true; touch(); saveState(); renderWorkouts() }
 function startRest(sec, label) { T.label = label || 'DESCANSO'; T.total = sec; T.remaining = sec; T.active = true; runTimer() }
-function runTimer() { clearInterval(T.iv); T.running = true; T.end = Date.now() + T.remaining * 1000; T.iv = setInterval(tick, 250); renderTimer() }
-function tick() { T.remaining = Math.max(0, Math.ceil((T.end - Date.now()) / 1000)); if (T.remaining <= 0) { clearInterval(T.iv); T.running = false; beep(); try { navigator.vibrate && navigator.vibrate([250, 100, 250]) } catch { } toast(T.label === 'DESCANSO' ? 'Descanso finalizado! Próxima série.' : 'Tempo!'); setTimeout(() => { if (!T.running && T.remaining <= 0) { T.active = false; renderTimer() } }, 4000) } renderTimer() }
-function toggleTimer() { if (T.running) { clearInterval(T.iv); T.running = false; renderTimer() } else { if (T.remaining <= 0) T.remaining = T.total; T.active = true; runTimer() } }
-function resetTimer() { clearInterval(T.iv); T.running = false; T.remaining = T.total; renderTimer() }
-function dismissTimer() { clearInterval(T.iv); T.running = false; T.active = false; T.remaining = T.total; renderTimer() }
+function runTimer() { clearInterval(T.iv); T.running = true; T.end = Date.now() + T.remaining * 1000; T.iv = setInterval(tick, 250); renderTimer(); saveRestState() }
+function tick() { T.remaining = Math.max(0, Math.ceil((T.end - Date.now()) / 1000)); if (T.remaining <= 0) { clearInterval(T.iv); T.running = false; beep(); try { navigator.vibrate && navigator.vibrate([250, 100, 250]) } catch { } toast(T.label === 'DESCANSO' ? 'Descanso finalizado! Próxima série.' : 'Tempo!'); setTimeout(() => { if (!T.running && T.remaining <= 0) { T.active = false; renderTimer(); saveRestState() } }, 4000) } renderTimer() }
+function toggleTimer() { if (T.running) { clearInterval(T.iv); T.running = false; renderTimer(); saveRestState() } else { if (T.remaining <= 0) T.remaining = T.total; T.active = true; runTimer() } }
+function resetTimer() { clearInterval(T.iv); T.running = false; T.remaining = T.total; renderTimer(); saveRestState() }
+function dismissTimer() { clearInterval(T.iv); T.running = false; T.active = false; T.remaining = T.total; renderTimer(); saveRestState() }
 const stopAllTimers = dismissTimer;
-function addTime(s) { T.remaining = Math.max(1, T.remaining + s); T.total = Math.max(T.total, T.remaining); if (T.running) T.end = Date.now() + T.remaining * 1000; renderTimer() }
+function addTime(s) { T.remaining = Math.max(1, T.remaining + s); T.total = Math.max(T.total, T.remaining); if (T.running) T.end = Date.now() + T.remaining * 1000; renderTimer(); saveRestState() }
 function renderTimer() {
   $('restBar').classList.toggle('hidden', !T.active); const pct = T.total ? 100 * (1 - T.remaining / T.total) : 0;
   $('rbTime').textContent = mmss(T.remaining); $('rbProg').style.width = pct + '%'; $('rbToggle').textContent = T.running ? 'Pausar' : 'Iniciar'; $('rbLabel').textContent = T.remaining <= 0 ? 'BORA!' : T.label;
@@ -941,36 +1021,52 @@ function timerSheet() { openSheet(`<h2>Descanso</h2><div class="timer-number" id
 let wl = null;
 async function wake() { try { if ('wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null }) } } catch { } }
 function releaseWake() { try { wl && wl.release(); wl = null } catch { } }
+let wasHidden = false;
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState === 'hidden') { saveStateNow(); return }
+  if (document.visibilityState === 'hidden') { wasHidden = true; if (page === 'workouts') saveActiveWorkout(); saveRestState(); saveStateNow(); return }
+  // Voltou da tela bloqueada/outro app com treino ativo: retorna à tela do
+  // treino mesmo que ele tivesse navegado para outra aba antes de bloquear.
+  if (wasHidden && me && subj && subj.self && selfRole(me.role) && billingStatus(mySub).key !== 'bloqueado') {
+    const active = restoreActiveWorkout();
+    if (active && page !== 'workouts') { go('workouts'); applyActiveWorkout(active) }
+    else if (active && !T.active) applyActiveWorkout(active);
+  }
+  wasHidden = false;
   if (subj && subj.self && Object.values(S().drafts).some(d => d && d.startedAt)) wake();
   if (me && currentUser) { try { const p = await getProfile(me.uid); if (p && p.active === false) authFail('Sua conta foi desativada.') } catch { } }
 });
+
+window.addEventListener('pagehide', () => { if (page === 'workouts') saveActiveWorkout(); saveRestState() });
+let scrollSaveT = null;
+window.addEventListener('scroll', () => {
+  if (page !== 'workouts' || !readActiveWorkout()) return;
+  clearTimeout(scrollSaveT); scrollSaveT = setTimeout(() => saveActiveWorkout(), 300);
+}, { passive: true });
 
 /* ============ ações (delegação de eventos) ============ */
 const ACT = {
   go: d => { if (subj && !subj.self && ['students', 'professors', 'finance', 'account', 'library'].includes(d.p)) { stopSubject(); subj = null } go(d.p) },
   closeSheet: () => closeSheet(), closeStudent: () => closeStudent(),
-  authMode: d => renderAuth(d.m), landing: () => showLanding('', true), landingLogin: () => renderAuth('login'), landingSetup: () => renderAuth('setup'), logout: async () => { saveStateNow(); stopSubject(); try { await sb.auth.signOut() } catch { } },
+  authMode: d => renderAuth(d.m), landing: () => showLanding('', true), landingLogin: () => renderAuth('login'), landingSetup: () => renderAuth('setup'), logout: async () => { clearActiveWorkout(); saveStateNow(); stopSubject(); try { await sb.auth.signOut() } catch { } },
   theme: d => { setTheme(d.t); renderAccount() },
   changePw: async () => {
     const cur = $('pwCur').value, nw = $('pwNew').value, err = $('pwErr'); err.textContent = ''; if (nw.length < 8) { err.textContent = 'A nova senha precisa ter pelo menos 8 caracteres.'; return }
     try { registering = true; const { error: e1 } = await sb.auth.signInWithPassword({ email: currentUser.email, password: cur }); if (e1) throw e1; const { error: e2 } = await sb.auth.updateUser({ password: nw }); if (e2) throw e2; registering = false; $('pwCur').value = ''; $('pwNew').value = ''; toast('Senha atualizada!') } catch (e) { registering = false; err.textContent = errMsg(e) }
   },
-  startToday: () => { const s = suggestedDay(); if (s && !isDayDone(s)) sel = s.id; else if (!curDay() || isExtraDay()) { const f = subj.plan.days[0]; if (f) sel = f.id } go('workouts') },
+  startToday: () => { const s = suggestedDay(); if (s && !isDayDone(s)) sel = s.id; else if (!curDay() || isExtraDay()) { const f = subj.plan.days[0]; if (f) sel = f.id } if (sel && validActiveSel(sel, todayKey())) saveActiveWorkout(null, true); go('workouts') },
   choosePlan: () => { const s = suggestedDay(); sel = s ? s.id : (subj.plan.days[0] ? subj.plan.days[0].id : sel); go('workouts'); toast('Escolha qualquer treino do plano para fazer hoje.') },
   extraToday: () => {
     cleanOldExtraDrafts();
     sel = extraSelToday();
     const isNew = !S().drafts[sel];
-    draftOf(); saveState();
+    draftOf(); saveState(); saveActiveWorkout(null, true);
     go('workouts');
     if (isNew || !extrasOf().length) ACT.extraAdd();
   },
   studentFilter: d => { studentFilter = d.f; renderStudents() },
   subEdit: d => subSheet(d.id), subSave: d => saveSubscription(d.id), subPaid: d => markPaid(d.id), subCharge: d => copyCharge(d.id),
   subRemove: async d => { const u = usersCache.find(x => x.uid === d.id); if (!confirm('Remover a mensalidade de ' + (u ? u.name : 'esta pessoa') + '? Ela volta a ter acesso sem cobrança.')) return; try { await deleteSubscription(d.id); subsCache = subsCache.filter(s => s.userId !== d.id); closeSheet(); renderFinance(); toast('Mensalidade removida.') } catch (e) { toast(errMsg(e)) } },
-  selDay: d => { sel = d.id; renderWorkouts() },
+  selDay: d => { sel = d.id; if (subj && subj.self && (readActiveWorkout() || (S().drafts[sel] && S().drafts[sel].startedAt))) saveActiveWorkout({ scrollY: 0 }); renderWorkouts() },
   newDay: () => dayForm('Novo dia de treino', '', 'saveNewDay', 'auto'),
   saveNewDay: () => { const n = $('dName').value.trim(); if (!n) return; const day = { id: uid(), name: n, weekday: readWeekday(n), exercises: [] }; subj.plan.days.push(day); sel = day.id; savePlan(); closeSheet(); renderWorkouts() },
   dayMenu: () => isExtraDay()
@@ -979,7 +1075,7 @@ const ACT = {
   renameDay: () => isExtraDay() ? dayForm('Renomear treino extra', curDay().name, 'saveRename') : dayForm('Editar ficha', curDay().name, 'saveRename', Number.isInteger(curDay().weekday) ? curDay().weekday : curDay().weekday === null ? 'none' : 'auto'),
   saveRename: () => { const n = $('dName').value.trim(); if (n) { if (isExtraDay()) { draftOf().extraName = n; saveState() } else { curDay().name = n; curDay().weekday = readWeekday(n); savePlan() } } closeSheet(); renderWorkouts() },
   delDay: () => {
-    if (isExtraDay()) { if (!confirm('Descartar o treino extra de hoje? O plano não é alterado.')) return; delete S().drafts[sel]; sel = null; setSelDefault(); saveStateNow(); closeSheet(); renderWorkouts(); return }
+    if (isExtraDay()) { if (!confirm('Descartar o treino extra de hoje? O plano não é alterado.')) return; delete S().drafts[sel]; clearActiveWorkout(); sel = null; setSelDefault(); saveStateNow(); closeSheet(); renderWorkouts(); return }
     if (!confirm('Excluir "' + curDay().name + '" e todos os seus exercícios? O histórico do aluno é mantido.')) return; subj.plan.days = subj.plan.days.filter(d => d.id !== sel); sel = null; setSelDefault(); savePlan(); closeSheet(); renderWorkouts()
   },
   addExMenu: () => openSheet(`<h2>Novo exercício</h2><button class="menu-btn" data-act="pickAdd">Escolher na biblioteca${me.role !== 'aluno' ? ' ou em Meus exercícios' : ''}</button><p class="muted" style="font-size:12px">…ou crie manualmente:</p>${F.exFormHTML()}<button class="btn block" data-act="createEx">Adicionar à ficha</button>`),
@@ -1003,7 +1099,7 @@ const ACT = {
   unlink: d => { const x = findEx(d.eid); if (x) x.lib = 'none'; savePlan(); closeSheet(); renderWorkouts() },
   addSet: d => { const e = findEx(d.eid), dr = draftOf(); dr.n[e.id] = nSets(e) + 1; saveState(); renderWorkouts() },
   rmSet: d => { const e = findEx(d.eid), n = nSets(e); if (n <= 1) return; const dr = draftOf(); dr.n[e.id] = n - 1; if (dr.sets[e.id]) dr.sets[e.id].length = Math.min(dr.sets[e.id].length, n - 1); saveState(); renderWorkouts() },
-  clearDraft: () => { if (!confirm(isExtraDay() ? 'Descartar o treino extra de hoje?' : 'Limpar todos os campos deste treino?')) return; const wasExtra = isExtraDay(); delete S().drafts[sel]; if (wasExtra) { sel = null; setSelDefault() } saveStateNow(); renderWorkouts() },
+  clearDraft: () => { if (!confirm(isExtraDay() ? 'Descartar o treino extra de hoje?' : 'Limpar todos os campos deste treino?')) return; const wasExtra = isExtraDay(); delete S().drafts[sel]; clearActiveWorkout(); if (wasExtra) { sel = null; setSelDefault() } saveStateNow(); renderWorkouts() },
   finish: () => finishWorkout(),
   demo: d => { const e = findEx(d.eid); if (e && (e.video || e.howto)) { F.customDetail(e); return } const x = e && exFor(e); if (x) detailSheet(x.id, d.eid); else if (subj.canEdit) pickSheet('swap', d.eid); else toast(X.state === 'ok' ? 'Sem demonstração para este exercício.' : 'Carregando demonstrações…') },
   openEx: d => detailSheet(d.id), fav: (d, el) => { const f = favs(), i = f.indexOf(d.id); if (i >= 0) f.splice(i, 1); else f.push(d.id); setFavs(f); el.textContent = f.includes(d.id) ? '★' : '☆'; if (page === 'library') renderLibResults() },
