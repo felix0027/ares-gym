@@ -1,5 +1,5 @@
 // ARES GYM — aplicativo (login, professor, aluno e administrador)
-import { sb, CONFIGURED, CFG_ERR, getProfile, insertProfile, updateProfile, listUsers as dbListUsers, getRow, upsertRow, watchRow, listSessions, listActivities, insertRows, deleteRow, sessionToRow, newId } from './data.js';
+import { sb, CONFIGURED, CFG_ERR, getProfile, insertProfile, updateProfile, listUsers as dbListUsers, getRow, upsertRow, watchRow, listSessions, listActivities, insertRows, deleteRow, sessionToRow, newId, getMySubscription, listSubscriptions, upsertSubscription, deleteSubscription } from './data.js';
 import { $, esc, num, fmt, pad, keyOf, todayKey, parseKey, mondayOf, normalize, ago, uid, mmss, clean, initial, ic, lineChart, dayLabel, mus, eqp, LV, CAT, FORCE, MUSCLE_CHIPS, X, loadDB, retryDB, searchDB, scoreEx, rank, toGroups, exName, exInstr, hasPT, exFor, demoHTML, sameEx } from './util.js';
 import * as E from './extras.js';
 import * as F from './features.js';
@@ -11,6 +11,7 @@ let currentUser = null;
 
 /* ============ estado global ============ */
 let me = null, subj = null, page = '', sel = null, usersCache = [], unsubs = [], adminExists = null, registering = false, authMsg = '';
+let mySub = null, subsCache = [], billingReady = null; // mensalidade (Fase 2)
 let inviteCode = new URLSearchParams(location.search).get('convite') || '', invite = null, soloOn = false;
 const FAKE = '@aresgym.app';
 const S = () => subj.state;
@@ -247,6 +248,8 @@ async function boot(user) {
   if (!prof) return authFail('Esta conta não tem perfil no sistema. Fale com o administrador.');
   me = prof;
   if (me.active === false) return authFail('Sua conta está desativada. Fale com ' + (me.role === 'aluno' ? 'seu professor' : 'o administrador') + '.');
+  await loadBilling();
+  if (billingStatus(mySub).key === 'bloqueado') { showBillingBlocked(); return }
   try {
     if (me.role !== 'aluno') { try { await F.loadMine() } catch { } }
     if (me.role === 'admin') await loadConfig();
@@ -304,8 +307,8 @@ function rerender() { if (!subj) { if (page === 'students' && me) renderStudents
 function navItems() {
   if (subj && !subj.self) return [['workouts', 'dumbbell', 'Treinos'], ['diet', 'utensils', 'Dieta'], ['cardio', 'timer', 'Cardio'], ['progress', 'trend', 'Evolução'], ['sdetail', 'user', 'Aluno']];
   if (selfRole(me.role)) return [['home', 'home', 'Início'], ['workouts', 'dumbbell', 'Treinos'], ['cardio', 'timer', 'Cardio'], ['diet', 'utensils', 'Dieta'], ['progress', 'trend', 'Evolução'], ['library', 'grid', 'Biblioteca']];
-  if (me.role === 'professor') return [['students', 'users', 'Alunos'], ['library', 'grid', 'Biblioteca'], ['account', 'user', 'Conta']];
-  return [['professors', 'shield', 'Professores'], ['students', 'users', 'Alunos'], ['library', 'grid', 'Biblioteca'], ['account', 'user', 'Conta']];
+  if (me.role === 'professor') return [['students', 'users', 'Alunos'], ['finance', 'trend', 'Financeiro'], ['library', 'grid', 'Biblioteca'], ['account', 'user', 'Conta']];
+  return [['professors', 'shield', 'Professores'], ['students', 'users', 'Alunos'], ['finance', 'trend', 'Financeiro'], ['library', 'grid', 'Biblioteca'], ['account', 'user', 'Conta']];
 }
 function renderNav() { $('navInner').innerHTML = navItems().map(([p, i, l]) => `<button class="${p === page ? 'active' : ''}" data-act="go" data-p="${p}"><span class="ib">${ic(i, 20)}</span>${l}</button>`).join('') }
 function renderHeader() {
@@ -313,10 +316,10 @@ function renderHeader() {
   if (subj && !subj.self) { h.innerHTML = `<button class="back" data-act="closeStudent">${ic('back', 18)}Voltar</button><div class="hdr-mid"><small>Aluno</small><strong>${esc(subj.profile.name)}</strong></div><span style="width:40px"></span>`; return }
   h.innerHTML = `<div class="brand"><div class="logo">A</div><div><h1>ARES GYM</h1><p>${ROLE[me.role]}</p></div></div><div class="head-right">${selfRole(me.role) ? `<button class="icon-btn" data-act="openTimer" aria-label="Cronômetro de descanso">${ic('timer', 19)}</button>` : ''}<button class="avatar" data-act="go" data-p="account" aria-label="Minha conta">${esc(initial(me.name))}</button></div>`;
 }
-const RENDER = { home: () => renderHome(), workouts: () => renderWorkouts(), diet: () => renderDiet(), progress: () => renderProgress(), library: () => enterLibrary(), cardio: () => F.renderCardio(), students: () => openStudentsPage(), professors: () => renderProfessors(), sdetail: () => renderSDetail(), account: () => renderAccount() };
+const RENDER = { home: () => renderHome(), workouts: () => renderWorkouts(), diet: () => renderDiet(), progress: () => renderProgress(), library: () => enterLibrary(), cardio: () => F.renderCardio(), students: () => openStudentsPage(), professors: () => renderProfessors(), finance: () => openFinancePage(), sdetail: () => renderSDetail(), account: () => renderAccount() };
 function go(p) {
   page = p; document.querySelectorAll('.page').forEach(e => e.classList.add('hidden')); $('page-' + p).classList.remove('hidden');
-  renderNav(); renderHeader(); (RENDER[p] || (() => { }))(); window.scrollTo({ top: 0 });
+  renderNav(); renderHeader(); renderBillingBanner(); (RENDER[p] || (() => { }))(); window.scrollTo({ top: 0 });
 }
 
 /* ============ estatísticas ============ */
@@ -730,6 +733,154 @@ async function setActive(id, val) {
   toast(val ? 'Conta reativada.' : 'Conta desativada.'); closeSheet(); go(page);
 }
 
+/* ============ mensalidade (Fase 2) ============ */
+// Professor paga ao admin, aluno com personal paga ao professor e aluno
+// solo paga ao admin. Pagamento manual fora do app; aqui só controlamos
+// valor, vencimento, alertas e bloqueio após a tolerância.
+// Sem assinatura configurada (ou sem a tabela, antes de rodar
+// supabase/billing.sql) ninguém é cobrado nem bloqueado.
+const money = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const parseDateKey = k => { const [y, m, d] = String(k || '').split('-').map(Number); return y ? new Date(y, m - 1, d) : null };
+const dateKeyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const fmtDateKey = k => { const d = parseDateKey(k); return d ? d.toLocaleDateString('pt-BR') : '—' };
+// próxima ocorrência do dia de vencimento (hoje conta), respeitando meses curtos
+function nextDueFor(dueDay, from = new Date()) {
+  const mk = (y, m) => new Date(y, m, Math.min(dueDay, new Date(y, m + 1, 0).getDate()));
+  let d = mk(from.getFullYear(), from.getMonth());
+  const today = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  if (d < today) d = mk(from.getFullYear(), from.getMonth() + 1);
+  return dateKeyOf(d);
+}
+function billingStatus(sub) {
+  if (!sub || sub.active === false) return { key: 'sem', label: 'Sem mensalidade', days: null };
+  const due = parseDateKey(sub.nextDue); if (!due) return { key: 'sem', label: 'Sem mensalidade', days: null };
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((due - today) / 86400000);
+  if (days > 5) return { key: 'emdia', label: 'Em dia', days };
+  if (days >= 0) return { key: 'breve', label: days === 0 ? 'Vence hoje' : 'Vence em ' + days + (days === 1 ? ' dia' : ' dias'), days };
+  if (days >= -(sub.graceDays || 0)) return { key: 'atrasado', label: 'Atrasado há ' + (-days) + (-days === 1 ? ' dia' : ' dias'), days };
+  return { key: 'bloqueado', label: 'Bloqueado por mensalidade', days };
+}
+const subBadge = sub => {
+  const st = billingStatus(sub);
+  if (st.key === 'sem') return '<span class="badge plain">Sem mensalidade</span>';
+  if (st.key === 'emdia') return '<span class="badge">Em dia</span>';
+  if (st.key === 'breve') return '<span class="badge warn">' + st.label + '</span>';
+  return '<span class="badge danger">' + (st.key === 'bloqueado' ? 'Bloqueado' : st.label) + '</span>';
+};
+async function loadBilling() {
+  mySub = null; subsCache = [];
+  try {
+    if (me.role !== 'admin') { const r = await getMySubscription(me.uid); mySub = r.sub; billingReady = r.ready }
+    if (me.role === 'admin' || me.role === 'professor') { const r = await listSubscriptions(me.uid); subsCache = r.subs; billingReady = r.ready }
+  } catch (e) { console.warn(e); billingReady = false }
+}
+const subOf = uid => subsCache.find(s => s.userId === uid) || null;
+const payers = () => me.role === 'admin'
+  ? usersCache.filter(u => u.role === 'professor' || u.role === 'solo')
+  : usersCache.filter(u => u.role === 'aluno');
+function renderBillingBanner() {
+  const box = $('billingBanner'); if (!box) return;
+  const st = billingStatus(mySub);
+  if (me.role === 'admin' || (st.key !== 'breve' && st.key !== 'atrasado')) { box.innerHTML = ''; box.classList.add('hidden'); return }
+  const who = me.role === 'aluno' ? 'seu professor' : 'o administrador do ARES GYM';
+  box.innerHTML = `<div class="card banner billing-banner ${st.key}"><p><b>Mensalidade ${st.key === 'atrasado' ? 'atrasada' : 'vencendo'}:</b> ${money(mySub.amount)} com vencimento em ${fmtDateKey(mySub.nextDue)}.${st.key === 'atrasado' ? ' Regularize com ' + who + ' para não perder o acesso.' : ''}</p></div>`;
+  box.classList.remove('hidden');
+}
+function showBillingBlocked() {
+  showScreen('auth');
+  const adminPayee = me.role !== 'aluno';
+  $('authCard').innerHTML = `<div class="logo">A</div><div><h1>Acesso pausado</h1></div>
+  <p class="sub">Sua mensalidade de <b>${money(mySub.amount)}</b> venceu em <b>${fmtDateKey(mySub.nextDue)}</b> e o prazo de tolerância acabou, então o acesso ao ARES GYM está pausado. Seus treinos e dados estão guardados — assim que o pagamento for confirmado, o acesso volta na hora.</p>
+  ${adminPayee
+    ? `<a class="btn block" href="https://wa.me/5519997104284?text=${encodeURIComponent('Olá! Quero regularizar minha mensalidade do ARES GYM.')}" target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a>
+       <a class="btn secondary block" href="https://www.instagram.com/treinecom.ares/" target="_blank" rel="noopener noreferrer">@treinecom.ares no Instagram</a>`
+    : `<p class="sub">Fale com o seu professor para regularizar e liberar o acesso.</p>`}
+  <button class="linkbtn" data-act="logout">Sair da conta</button>`;
+}
+function openFinancePage() {
+  renderFinance();
+  loadUsers().then(() => loadBilling()).then(() => { if (page === 'finance' && !subj) renderFinance() }).catch(() => { });
+}
+function renderFinance() {
+  const list = payers().slice().sort((a, b) => {
+    const rank = u => ({ bloqueado: 0, atrasado: 1, breve: 2, emdia: 3, sem: 4 })[billingStatus(subOf(u.uid)).key];
+    return rank(a) - rank(b) || String(a.name).localeCompare(String(b.name));
+  });
+  const subs = list.map(u => subOf(u.uid)).filter(s => s && s.active !== false);
+  const previsto = subs.reduce((t, s) => t + s.amount, 0);
+  const atrasado = subs.filter(s => ['atrasado', 'bloqueado'].includes(billingStatus(s).key)).reduce((t, s) => t + s.amount, 0);
+  const nAtraso = subs.filter(s => ['atrasado', 'bloqueado'].includes(billingStatus(s).key)).length;
+  $('financeBody').innerHTML = `<div><div class="eyebrow">${me.role === 'admin' ? 'Professores e alunos solo pagam para você' : 'Seus alunos pagam para você'}</div><h2 class="page-title">Financeiro</h2><p class="muted" style="font-size:13px">Mensalidade com pagamento manual (Pix ou combinado). Marque como pago quando receber; quem passar da tolerância tem o acesso pausado automaticamente.</p></div>
+  ${billingReady === false ? `<div class="card banner stack"><p><b>Falta ativar a mensalidade no Supabase.</b></p><p class="muted" style="font-size:13px;line-height:1.6">Rode o arquivo <b>supabase/billing.sql</b> no SQL Editor do Supabase (área PRIVATE, igual ao schema) e volte aqui. Enquanto isso, ninguém é cobrado nem bloqueado. O passo a passo está no SUPABASE.md.</p></div>` : ''}
+  <div class="stats stats3"><div class="stat"><div class="label">PREVISTO / MÊS</div><div class="value" style="font-size:22px">${money(previsto)}</div><div class="sub">${subs.length} mensalidade${subs.length === 1 ? '' : 's'} ativa${subs.length === 1 ? '' : 's'}</div></div><div class="stat"><div class="label">EM ATRASO</div><div class="value" style="font-size:22px">${money(atrasado)}</div><div class="sub">${nAtraso} pessoa${nAtraso === 1 ? '' : 's'}</div></div><div class="stat"><div class="label">PAGANTES</div><div class="value">${list.length}</div><div class="sub">${list.length - subs.length} sem mensalidade</div></div></div>
+  <div class="stack">${list.map(u => {
+    const s = subOf(u.uid), st = billingStatus(s);
+    const kind = u.role === 'professor' ? 'Professor' : u.role === 'solo' ? 'Aluno solo' : 'Aluno';
+    const info = s && s.active !== false
+      ? `${kind} · ${money(s.amount)}/mês · vence ${fmtDateKey(s.nextDue)}${s.lastPaidAt ? ' · último pagamento ' + new Date(s.lastPaidAt).toLocaleDateString('pt-BR') : ''}`
+      : `${kind} · ${loginOf(u.email)}`;
+    return `<div class="card stack fin-row ${st.key}"><div class="row"><div class="profile"><div class="avatar">${esc(initial(u.name))}</div><div><strong>${esc(u.name)}</strong><p>${esc(info)}</p></div></div>${subBadge(s)}</div>
+    <div class="footer-actions">${s && s.active !== false ? `<button class="btn small" data-act="subPaid" data-id="${u.uid}">Marcar como pago</button><button class="btn small secondary" data-act="subCharge" data-id="${u.uid}">Copiar cobrança</button>` : ''}<button class="btn small ${s ? 'ghost' : ''}" data-act="subEdit" data-id="${u.uid}">${s ? 'Editar mensalidade' : 'Configurar mensalidade'}</button></div></div>`;
+  }).join('') || '<div class="empty">Ninguém para cobrar ainda.</div>'}</div>`;
+}
+function subSheet(uid) {
+  const u = usersCache.find(x => x.uid === uid); if (!u) return;
+  const s = subOf(uid);
+  openSheet(`<h2>Mensalidade · ${esc(u.name)}</h2>
+  <p class="muted" style="font-size:13px;line-height:1.6">${u.role === 'professor' ? 'Professor paga para você (admin).' : u.role === 'solo' ? 'Aluno solo paga para você (admin).' : 'Aluno paga para você, professor dele.'} O pagamento é manual, fora do app.</p>
+  <div class="two"><div class="field"><label>VALOR MENSAL (R$)</label><input id="subAmount" class="wide-input" type="number" inputmode="decimal" min="0" step="0.01" value="${s ? s.amount : ''}" placeholder="Ex.: 49.90"></div>
+  <div class="field"><label>DIA DO VENCIMENTO</label><input id="subDueDay" class="wide-input" type="number" inputmode="numeric" min="1" max="31" value="${s ? s.dueDay : 10}"></div></div>
+  <div class="two"><div class="field"><label>PRÓXIMO VENCIMENTO</label><input id="subNextDue" class="wide-input" type="date" value="${s ? s.nextDue : nextDueFor(10)}"></div>
+  <div class="field"><label>TOLERÂNCIA (DIAS)</label><input id="subGrace" class="wide-input" type="number" inputmode="numeric" min="0" max="60" value="${s ? s.graceDays : 5}"><span class="hint">Depois disso, o acesso pausa.</span></div></div>
+  <div class="field"><label>OBSERVAÇÃO (OPCIONAL)</label><input id="subNotes" class="wide-input" value="${esc(s ? s.notes : '')}" placeholder="Ex.: Pix todo dia 10"></div>
+  <label class="switch"><span>Mensalidade ativa</span><input type="checkbox" id="subActive" ${!s || s.active !== false ? 'checked' : ''}></label>
+  <div class="auth-err" id="subErr"></div>
+  <button class="btn block" data-act="subSave" data-id="${uid}">Salvar mensalidade</button>
+  ${s ? `<button class="btn ghost block" data-act="subRemove" data-id="${uid}">Remover mensalidade</button>` : ''}`);
+}
+async function saveSubscription(uid) {
+  const err = $('subErr'); err.textContent = '';
+  const amount = num($('subAmount').value), dueDay = Math.round(num($('subDueDay').value));
+  const grace = Math.round(num($('subGrace').value)), nextDue = $('subNextDue').value;
+  if (!(amount > 0)) { err.textContent = 'Informe um valor mensal maior que zero.'; return }
+  if (!(dueDay >= 1 && dueDay <= 31)) { err.textContent = 'O dia do vencimento precisa ser de 1 a 31.'; return }
+  if (!(grace >= 0 && grace <= 60)) { err.textContent = 'A tolerância precisa ser de 0 a 60 dias.'; return }
+  if (!parseDateKey(nextDue)) { err.textContent = 'Informe a data do próximo vencimento.'; return }
+  const old = subOf(uid);
+  try {
+    const saved = await upsertSubscription({
+      userId: uid, payeeId: me.uid, amount, dueDay, nextDue, graceDays: grace,
+      active: $('subActive').checked, notes: $('subNotes').value.trim(),
+      lastPaidAt: old ? old.lastPaidAt : null
+    });
+    subsCache = [...subsCache.filter(s => s.userId !== uid), saved]; billingReady = true;
+    closeSheet(); renderFinance(); toast('Mensalidade salva!');
+  } catch (e) { err.textContent = errMsg(e) }
+}
+async function markPaid(uid) {
+  const u = usersCache.find(x => x.uid === uid), s = subOf(uid); if (!u || !s) return;
+  if (!confirm(`Marcar a mensalidade de ${u.name} (${money(s.amount)}) como paga?`)) return;
+  // avança um mês a partir do vencimento; se ainda ficar no passado
+  // (atraso longo), regulariza para a próxima data do dia de vencimento
+  const due = parseDateKey(s.nextDue);
+  let next = new Date(due.getFullYear(), due.getMonth() + 1, Math.min(s.dueDay, new Date(due.getFullYear(), due.getMonth() + 2, 0).getDate()));
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (next <= today) next = parseDateKey(nextDueFor(s.dueDay, new Date(today.getTime() + 86400000)));
+  try {
+    const saved = await upsertSubscription({ ...s, nextDue: dateKeyOf(next), lastPaidAt: Date.now() });
+    subsCache = subsCache.map(x => x.userId === uid ? saved : x);
+    renderFinance(); toast('Pagamento registrado! Próximo vencimento: ' + fmtDateKey(saved.nextDue));
+  } catch (e) { toast(errMsg(e)) }
+}
+async function copyCharge(uid) {
+  const u = usersCache.find(x => x.uid === uid), s = subOf(uid); if (!u || !s) return;
+  const first = String(u.name).split(' ')[0];
+  const msg = `Olá, ${first}! Passando para lembrar da mensalidade do ARES GYM: ${money(s.amount)}, com vencimento em ${fmtDateKey(s.nextDue)}. Qualquer dúvida, me chama por aqui. Obrigado!`;
+  try { await navigator.clipboard.writeText(msg); toast('Mensagem de cobrança copiada! Cole no WhatsApp.') }
+  catch { openSheet(`<h2>Mensagem de cobrança</h2><div class="field"><textarea class="wide-input" style="min-height:120px" readonly>${esc(msg)}</textarea></div><button class="btn block" data-act="closeSheet">Fechar</button>`) }
+}
+
 /* ============ conta ============ */
 function renderAccount() {
   const dark = document.documentElement.dataset.theme !== 'light';
@@ -739,6 +890,7 @@ function renderAccount() {
   <div class="card stack"><h3 class="section-title">Alterar senha</h3><div class="field"><label>SENHA ATUAL</label><input id="pwCur" class="wide-input" type="password" autocomplete="current-password"></div><div class="field"><label>NOVA SENHA (MÍNIMO 6)</label><input id="pwNew" class="wide-input" type="password" autocomplete="new-password"></div><div class="auth-err" id="pwErr"></div><button class="btn secondary" data-act="changePw">Atualizar senha</button></div>
   ${selfRole(me.role) && subj && subj.self ? `<div class="card stack"><h3 class="section-title">Ajustes do treino</h3><label class="switch"><span>Iniciar descanso ao marcar uma série</span><input type="checkbox" id="setAuto" ${S().settings.autoRest ? 'checked' : ''}></label><div class="row"><span style="font-size:13.5px;font-weight:650">Descanso padrão</span><select id="setRest" class="sel" style="width:110px">${[30, 45, 60, 90, 120, 150, 180, 240].map(s => `<option value="${s}" ${s === S().settings.rest ? 'selected' : ''}>${Math.floor(s / 60)}:${pad(s % 60)}</option>`).join('')}</select></div></div>
   <div class="card stack"><h3 class="section-title">Backup dos dados</h3><p class="muted" style="font-size:12.5px;line-height:1.6">Seus dados ficam salvos na sua conta. Se quiser, exporte uma cópia ou importe um backup antigo do ARES GYM.</p><div class="footer-actions"><button class="btn secondary" data-act="export">Exportar backup</button><label class="btn ghost" style="display:inline-flex;align-items:center">Importar backup<input type="file" accept="application/json" style="display:none" id="importFile"></label></div></div>` : ''}
+  ${mySub && mySub.active !== false ? `<div class="card stack"><h3 class="section-title">Minha mensalidade</h3><div class="row"><div><strong>${money(mySub.amount)}/mês</strong><p class="muted" style="font-size:12.5px;margin-top:4px">Próximo vencimento: ${fmtDateKey(mySub.nextDue)}${mySub.lastPaidAt ? ' · último pagamento ' + new Date(mySub.lastPaidAt).toLocaleDateString('pt-BR') : ''}</p></div>${subBadge(mySub)}</div><p class="notice">Pagamento manual, combinado com ${me.role === 'aluno' ? 'o seu professor' : 'o administrador do ARES GYM'}.</p></div>` : ''}
   <button class="btn ghost block" data-act="logout">Sair da conta</button>`;
 }
 
@@ -785,7 +937,7 @@ document.addEventListener('visibilitychange', async () => {
 
 /* ============ ações (delegação de eventos) ============ */
 const ACT = {
-  go: d => { if (subj && !subj.self && ['students', 'professors', 'account', 'library'].includes(d.p)) { stopSubject(); subj = null } go(d.p) },
+  go: d => { if (subj && !subj.self && ['students', 'professors', 'finance', 'account', 'library'].includes(d.p)) { stopSubject(); subj = null } go(d.p) },
   closeSheet: () => closeSheet(), closeStudent: () => closeStudent(),
   authMode: d => renderAuth(d.m), landing: () => showLanding('', true), landingLogin: () => renderAuth('login'), landingSetup: () => renderAuth('setup'), logout: async () => { saveStateNow(); stopSubject(); try { await sb.auth.signOut() } catch { } },
   theme: d => { setTheme(d.t); renderAccount() },
@@ -804,6 +956,8 @@ const ACT = {
     if (isNew || !extrasOf().length) ACT.extraAdd();
   },
   studentFilter: d => { studentFilter = d.f; renderStudents() },
+  subEdit: d => subSheet(d.id), subSave: d => saveSubscription(d.id), subPaid: d => markPaid(d.id), subCharge: d => copyCharge(d.id),
+  subRemove: async d => { const u = usersCache.find(x => x.uid === d.id); if (!confirm('Remover a mensalidade de ' + (u ? u.name : 'esta pessoa') + '? Ela volta a ter acesso sem cobrança.')) return; try { await deleteSubscription(d.id); subsCache = subsCache.filter(s => s.userId !== d.id); closeSheet(); renderFinance(); toast('Mensalidade removida.') } catch (e) { toast(errMsg(e)) } },
   selDay: d => { sel = d.id; renderWorkouts() },
   newDay: () => dayForm('Novo dia de treino', '', 'saveNewDay', 'auto'),
   saveNewDay: () => { const n = $('dName').value.trim(); if (!n) return; const day = { id: uid(), name: n, weekday: readWeekday(n), exercises: [] }; subj.plan.days.push(day); sel = day.id; savePlan(); closeSheet(); renderWorkouts() },

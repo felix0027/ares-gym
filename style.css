@@ -676,3 +676,10 @@ h1,h2,h3{text-wrap:balance}
  header,main{max-width:1220px}
  .libgrid{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
+
+/* ---------- mensalidade (Fase 2) ---------- */
+.badge.danger{background:#dc2626;color:#fff}
+.fin-row.atrasado,.fin-row.bloqueado{border-color:#dc262666}
+.fin-row.breve{border-color:#f59e0b66}
+.billing-banner{margin:0 0 12px}
+.billing-banner.atrasado{border-color:#dc262666}

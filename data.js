@@ -162,3 +162,41 @@ export const newId = () => (crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
       const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
     }));
+
+/* ============ mensalidade (subscriptions) ============ */
+// Se a tabela ainda não existir (billing.sql não rodado), as leituras
+// retornam vazio e o app segue sem cobrança/bloqueio — nada quebra.
+export const subFromRow = r => r && ({
+  userId: r.user_id, payeeId: r.payee_id, amount: Number(r.amount) || 0,
+  dueDay: r.due_day || 10, nextDue: r.next_due_date || '',
+  lastPaidAt: r.last_paid_at ? new Date(r.last_paid_at).getTime() : null,
+  graceDays: r.grace_days == null ? 5 : r.grace_days,
+  active: r.active !== false, notes: r.notes || ''
+});
+const billingMissing = e => e && (e.code === '42P01' || e.code === 'PGRST205' || /subscriptions/.test(String(e.message || '')) && /not exist|find the table|schema cache/i.test(String(e.message || '')));
+
+export async function getMySubscription(userId) {
+  const { data, error } = await sb.from('subscriptions').select('*').eq('user_id', userId).maybeSingle();
+  if (error) { if (billingMissing(error)) return { sub: null, ready: false }; throw error; }
+  return { sub: subFromRow(data), ready: true };
+}
+export async function listSubscriptions(payeeId) {
+  const { data, error } = await sb.from('subscriptions').select('*').eq('payee_id', payeeId);
+  if (error) { if (billingMissing(error)) return { subs: [], ready: false }; throw error; }
+  return { subs: (data || []).map(subFromRow), ready: true };
+}
+export async function upsertSubscription(s) {
+  const row = {
+    user_id: s.userId, payee_id: s.payeeId, amount: s.amount || 0,
+    due_day: s.dueDay, next_due_date: s.nextDue,
+    last_paid_at: s.lastPaidAt ? new Date(s.lastPaidAt).toISOString() : null,
+    grace_days: s.graceDays, active: s.active !== false, notes: s.notes || ''
+  };
+  const { data, error } = await sb.from('subscriptions').upsert(row, { onConflict: 'user_id' }).select('*').single();
+  if (error) throw error;
+  return subFromRow(data);
+}
+export async function deleteSubscription(userId) {
+  const { error } = await sb.from('subscriptions').delete().eq('user_id', userId);
+  if (error) throw error;
+}

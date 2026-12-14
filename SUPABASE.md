@@ -263,6 +263,37 @@ do navegador para testar “outra pessoa” sem sair da sua conta.
       não há recuperação automática para ele; anote isso como limitação
       conhecida ao apresentar o app.
 
+## 8. Mensalidade (Fase 2 — rodar o `billing.sql`)
+
+A mensalidade é controlada dentro do app, com pagamento manual fora dele
+(Pix/combinado): **professor paga ao admin, aluno com personal paga ao
+professor e aluno solo paga ao admin**. Para ativar, falta criar a tabela:
+
+1. No Dashboard do Supabase, abra **SQL Editor** e crie uma **New query**
+   na área **PRIVATE** (não a de Logs — aquela é só para registros do
+   sistema e não cria tabelas).
+2. Baixe o arquivo `supabase/billing.sql` do repositório, abra no bloco de
+   notas (sem tradução automática do navegador), copie tudo, cole na
+   query e clique em **Run**. O resultado esperado é
+   **Success. No rows returned**.
+3. Volte ao app e abra **Financeiro** (admin e professor têm essa aba).
+   Para cada pessoa, toque em **Configurar mensalidade**, informe valor,
+   dia do vencimento e tolerância (padrão: 5 dias) e salve.
+4. Quando receber o pagamento, toque em **Marcar como pago** — o próximo
+   vencimento avança um mês e o acesso de quem estava pausado volta.
+
+Regras que valem saber:
+
+- Conta **sem mensalidade configurada** não é cobrada nem bloqueada.
+- Vencendo em até 5 dias ou atrasado dentro da tolerância, a pessoa vê um
+  aviso no app. Passou da tolerância, o acesso pausa até marcar como pago
+  (os dados são mantidos).
+- O admin nunca é bloqueado. Professor bloqueado também não entra — então
+  confira o Financeiro antes de vencer.
+- O arquivo é idempotente: rodar de novo não apaga mensalidades já
+  configuradas.
+
+
 ---
 
 ## Deu errado, e agora? (troubleshooting)
