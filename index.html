@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#09090b">
-<meta name="description" content="ARES GYM — treinos, dietas e evolução com o seu professor.">
+<meta name="description" content="ARES GYM — treino, dieta e evolução para professores e alunos, em um só lugar.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,6 +20,163 @@
 <body>
 
 <div id="splash" class="splash"><div class="logo">A</div><div id="splashMsg" style="max-width:340px;padding:0 20px;line-height:1.7"></div></div>
+
+<div id="landing" class="landing hidden">
+ <a class="landing-skip" href="#landing-main">Pular para o conteúdo</a>
+ <header class="landing-header">
+  <a class="landing-brand" href="#inicio" aria-label="ARES GYM — voltar ao início">
+   <span class="landing-logo" aria-hidden="true">A</span>
+   <span><strong>ARES GYM</strong><small>Treino · Dieta · Evolução</small></span>
+  </a>
+  <nav class="landing-nav" aria-label="Navegação da página">
+   <a href="#para-professores">Professores</a>
+   <a href="#para-alunos">Alunos</a>
+   <a href="#como-funciona">Como funciona</a>
+   <a href="#perguntas-frequentes">Perguntas frequentes</a>
+  </nav>
+  <button class="landing-btn landing-btn-primary landing-header-cta" type="button" data-act="landingLogin">Entrar</button>
+ </header>
+
+ <main id="landing-main" tabindex="-1">
+  <section class="landing-hero" id="inicio" aria-labelledby="landing-title">
+   <div class="landing-hero-copy">
+    <p class="landing-eyebrow">Para professores e alunos</p>
+    <h1 id="landing-title" tabindex="-1">Treino, dieta e evolução no mesmo lugar.</h1>
+    <p class="landing-lead">O professor monta a ficha, define a dieta e acompanha o progresso. O aluno abre o treino do dia, registra as cargas e enxerga a própria evolução — sem planilha perdida e sem conversa solta.</p>
+    <div class="landing-actions" aria-label="Escolha o seu perfil">
+     <a class="landing-btn landing-btn-primary" href="#para-professores">Sou professor</a>
+     <a class="landing-btn landing-btn-secondary" href="#para-alunos">Sou aluno</a>
+     <button class="landing-btn landing-btn-ghost" type="button" data-act="landingLogin">Já tenho conta · Entrar</button>
+    </div>
+    <div id="landingNotice" class="landing-notice hidden" role="status"></div>
+    <div class="landing-dynamic-actions">
+     <button id="landingSetup" class="landing-text-action hidden" type="button" data-act="landingSetup">Primeiro acesso? Criar administrador</button>
+     <button id="landingSolo" class="landing-text-action hidden" type="button" data-act="landingSolo">Vai treinar por conta própria? Criar conta</button>
+    </div>
+    <p class="landing-note">Funciona pelo navegador do celular ou do computador. Não precisa baixar aplicativo de loja.</p>
+   </div>
+
+   <div class="landing-preview" aria-hidden="true">
+    <div class="landing-preview-top"><span class="landing-logo landing-logo-small">A</span><span><strong>Semana de treino</strong><small>Ficha, dieta e progresso</small></span><span class="landing-live-dot"></span></div>
+    <div class="landing-preview-days"><span class="is-done">Seg</span><span class="is-done">Ter</span><span class="is-today">Qua</span><span>Qui</span><span>Sex</span></div>
+    <div class="landing-preview-card">
+     <div><small>Treino de hoje</small><strong>Pernas e panturrilha</strong></div>
+     <span class="landing-preview-badge">Em andamento</span>
+    </div>
+    <div class="landing-preview-row"><span>Agachamento</span><strong>4 × 8–12</strong></div>
+    <div class="landing-preview-row"><span>Leg press</span><strong>3 × 10–12</strong></div>
+    <div class="landing-preview-row"><span>Panturrilha em pé</span><strong>4 × 12–15</strong></div>
+    <div class="landing-preview-progress"><div><span>Proteína do dia</span><strong>Meta acompanhada</strong></div><div class="landing-progress-track"><span></span></div></div>
+    <div class="landing-preview-bars"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+   </div>
+  </section>
+
+  <section class="landing-strip" aria-label="Destaques do ARES GYM">
+   <div><strong>887</strong><span>exercícios na biblioteca</span></div>
+   <div><strong>Modelos</strong><span>para reaproveitar fichas e dietas</span></div>
+   <div><strong>Recados</strong><span>entre professor e aluno no app</span></div>
+   <div><strong>Evolução</strong><span>cargas, medidas e constância</span></div>
+  </section>
+
+  <section class="landing-section" id="para-professores" aria-labelledby="professores-title">
+   <div class="landing-section-heading">
+    <p class="landing-eyebrow">Para professores</p>
+    <h2 id="professores-title">Menos tempo montando ficha. Mais tempo acompanhando aluno.</h2>
+    <p>Organize cada aluno em um só painel e ajuste o plano conforme o treino acontece.</p>
+   </div>
+   <div class="landing-grid landing-grid-three">
+    <article class="landing-card"><span class="landing-card-number">01</span><h3>Treinos por dia</h3><p>Monte fichas por dia da semana com séries, repetições, descanso, observações, bi-set e vídeo de demonstração.</p></article>
+    <article class="landing-card"><span class="landing-card-number">02</span><h3>Biblioteca completa</h3><p>Busque entre 887 exercícios, favorite os que você mais usa e cadastre exercícios próprios.</p></article>
+    <article class="landing-card"><span class="landing-card-number">03</span><h3>Modelos reutilizáveis</h3><p>Salve treinos e dietas como modelos para aplicar em outros alunos e ajustar o que for necessário.</p></article>
+    <article class="landing-card"><span class="landing-card-number">04</span><h3>Dieta e cardio</h3><p>Defina refeições, orientações, meta diária de proteína e metas semanais de cardio.</p></article>
+    <article class="landing-card"><span class="landing-card-number">05</span><h3>Alertas de atenção</h3><p>Veja quem treinou na semana e quem está parado há dias, com o prazo de alerta ajustável.</p></article>
+    <article class="landing-card"><span class="landing-card-number">06</span><h3>Recados no app</h3><p>Troque mensagens com cada aluno sem misturar a conversa do treino com o restante do dia.</p></article>
+   </div>
+   <div class="landing-callout">
+    <div><h3>Já tem acesso de professor?</h3><p>Entre com o login criado pelo administrador. Se ainda não tem acesso, fale com o administrador do ARES GYM para liberar a sua conta.</p></div>
+    <!-- Contato do administrador: quando houver um canal oficial, adicione o link aqui. -->
+    <button class="landing-btn landing-btn-primary" type="button" data-act="landingLogin">Entrar como professor</button>
+   </div>
+  </section>
+
+  <section class="landing-section landing-section-alt" id="para-alunos" aria-labelledby="alunos-title">
+   <div class="landing-section-heading">
+    <p class="landing-eyebrow">Para alunos</p>
+    <h2 id="alunos-title">Abra, treine e registre. O resto fica organizado.</h2>
+    <p>Seu professor monta o plano e você acompanha tudo pelo celular ou computador.</p>
+   </div>
+   <div class="landing-grid landing-grid-three">
+    <article class="landing-card"><span class="landing-card-number">01</span><h3>Treino do dia</h3><p>Veja os exercícios, séries e repetições definidos pelo professor, com demonstração quando disponível.</p></article>
+    <article class="landing-card"><span class="landing-card-number">02</span><h3>Registro de cargas</h3><p>Anote carga e repetições de cada série e compare com a última vez que fez o exercício.</p></article>
+    <article class="landing-card"><span class="landing-card-number">03</span><h3>Dieta acompanhada</h3><p>Consulte as refeições, marque o que foi feito e acompanhe a proteína do dia em relação à meta.</p></article>
+    <article class="landing-card"><span class="landing-card-number">04</span><h3>Cardio registrado</h3><p>Registre sessões de cardio e acompanhe a meta semanal definida para você.</p></article>
+    <article class="landing-card"><span class="landing-card-number">05</span><h3>Evolução visível</h3><p>Acompanhe constância, distribuição muscular, carga por exercício, 1RM estimado, peso e medidas.</p></article>
+    <article class="landing-card"><span class="landing-card-number">06</span><h3>Contato com o professor</h3><p>Envie recados e anotações do treino para o professor acompanhar como você está evoluindo.</p></article>
+   </div>
+   <div class="landing-callout">
+    <div><h3>Recebeu um convite ou login do professor?</h3><p>Use o link de convite que ele enviou ou entre com o usuário e a senha provisória criados para você.</p></div>
+    <button class="landing-btn landing-btn-primary" type="button" data-act="landingLogin">Entrar como aluno</button>
+   </div>
+  </section>
+
+  <section class="landing-section" id="como-funciona" aria-labelledby="como-funciona-title">
+   <div class="landing-section-heading">
+    <p class="landing-eyebrow">Como funciona</p>
+    <h2 id="como-funciona-title">Do convite ao treino em três passos.</h2>
+   </div>
+   <ol class="landing-steps">
+    <li><span>1</span><div><h3>O acesso é liberado</h3><p>O administrador cria a conta do professor. Depois, o professor convida o aluno por link ou cria o login dele.</p></div></li>
+    <li><span>2</span><div><h3>O professor monta o plano</h3><p>Treinos por dia, dieta, meta de proteína e cardio ficam organizados na conta do aluno.</p></div></li>
+    <li><span>3</span><div><h3>O aluno treina e registra</h3><p>Cargas, refeições, cardio e medidas alimentam a evolução que aluno e professor acompanham.</p></div></li>
+   </ol>
+  </section>
+
+  <section class="landing-section landing-section-alt" aria-labelledby="destaques-title">
+   <div class="landing-section-heading">
+    <p class="landing-eyebrow">Funcionalidades em destaque</p>
+    <h2 id="destaques-title">Tudo o que importa para a rotina de treino.</h2>
+   </div>
+   <ul class="landing-features">
+    <li><strong>Fichas por dia</strong><span>Séries, repetições, descanso, observações e bi-set.</span></li>
+    <li><strong>Biblioteca de exercícios</strong><span>Busca, filtros, favoritos e exercícios personalizados.</span></li>
+    <li><strong>Dieta e proteína</strong><span>Refeições, orientações e acompanhamento da meta diária.</span></li>
+    <li><strong>Cardio</strong><span>Metas semanais e registro das sessões realizadas.</span></li>
+    <li><strong>Evolução</strong><span>Constância, volume, recordes, carga, 1RM estimado e medidas.</span></li>
+    <li><strong>Recados</strong><span>Comunicação direta entre professor e aluno dentro do app.</span></li>
+   </ul>
+  </section>
+
+  <section class="landing-section" id="perguntas-frequentes" aria-labelledby="faq-title">
+   <div class="landing-section-heading">
+    <p class="landing-eyebrow">Perguntas frequentes</p>
+    <h2 id="faq-title">Antes de entrar</h2>
+   </div>
+   <div class="landing-faq">
+    <details><summary>Como o aluno entra no ARES GYM?</summary><p>O professor envia um link de convite ou cria uma conta com usuário e senha provisória. Com o convite, o aluno cria o próprio login já vinculado ao professor.</p></details>
+    <details><summary>Como o professor cria a conta?</summary><p>A conta de professor é criada pelo administrador do ARES GYM. Depois de liberado, o professor entra com o login recebido e pode convidar ou cadastrar seus alunos.</p></details>
+    <details><summary>Precisa baixar aplicativo?</summary><p>Não precisa baixar de loja de aplicativos. O ARES GYM funciona pelo navegador do celular ou do computador, usando o link do app.</p></details>
+    <details><summary>Posso treinar sem professor?</summary><p>Isso depende da configuração do administrador. Quando o cadastro livre estiver liberado, a opção de criar conta para treinar por conta própria aparece na tela de entrada.</p></details>
+    <details><summary>Esqueci minha senha. E agora?</summary><p>Quem cadastrou um e-mail real pode usar “Esqueci minha senha” na tela de entrada. Contas criadas só com usuário, sem e-mail, precisam pedir ajuda ao professor ou ao administrador.</p></details>
+   </div>
+  </section>
+
+  <section class="landing-final" aria-labelledby="landing-final-title">
+   <span class="landing-logo" aria-hidden="true">A</span>
+   <h2 id="landing-final-title">Pronto para treinar com tudo organizado?</h2>
+   <p>Professor ou aluno, entre com o acesso que você já tem.</p>
+   <div class="landing-actions landing-actions-center">
+    <button class="landing-btn landing-btn-primary" type="button" data-act="landingLogin">Entrar no ARES GYM</button>
+    <a class="landing-btn landing-btn-secondary" href="#como-funciona">Ver como funciona</a>
+   </div>
+  </section>
+ </main>
+
+ <footer class="landing-footer">
+  <a class="landing-brand" href="#inicio" aria-label="ARES GYM — voltar ao início"><span class="landing-logo landing-logo-small" aria-hidden="true">A</span><span><strong>ARES GYM</strong><small>Treino · Dieta · Evolução</small></span></a>
+  <p>Acesso de professor liberado pelo administrador. Alunos entram por convite ou login criado pelo professor.</p>
+  <button class="landing-text-action" type="button" data-act="landingLogin">Entrar</button>
+ </footer>
+</div>
 
 <div id="auth" class="auth hidden"><div class="auth-card" id="authCard"></div></div>
 

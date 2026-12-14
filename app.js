@@ -69,7 +69,15 @@ const usernameOf = email => String(email || '').split('@')[0].toLowerCase().repl
 const validLogin = s => { s = String(s || '').trim().toLowerCase(); return s.includes('@') ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) : /^[a-z0-9._-]{3,}$/.test(s) };
 
 /* ============ telas ============ */
-function showScreen(n) { $('splash').classList.toggle('hidden', n !== 'splash'); $('auth').classList.toggle('hidden', n !== 'auth'); $('shell').classList.toggle('hidden', n !== 'shell') }
+function showScreen(n) { $('splash').classList.toggle('hidden', n !== 'splash'); $('landing').classList.toggle('hidden', n !== 'landing'); $('auth').classList.toggle('hidden', n !== 'auth'); $('shell').classList.toggle('hidden', n !== 'shell') }
+function showLanding(msg = '', focus = false) {
+  const notice = $('landingNotice');
+  notice.textContent = msg || ''; notice.classList.toggle('hidden', !msg);
+  $('landingSetup').classList.toggle('hidden', adminExists !== false);
+  $('landingSolo').classList.toggle('hidden', !soloOn);
+  showScreen('landing'); window.scrollTo(0, 0);
+  if (focus) $('landing-title').focus({ preventScroll: true });
+}
 function splash(m) { $('splashMsg').textContent = m || ''; showScreen('splash') }
 function toast(msg) { const o = document.querySelector('.toast'); if (o) o.remove(); const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 2600) }
 function openSheet(html) { $('sheetBody').innerHTML = '<div class="sheet-handle"></div><button type="button" class="sheet-close" data-act="closeSheet" aria-label="Fechar">×</button>' + html; $('sheet').classList.remove('hidden'); document.body.style.overflow = 'hidden'; $('sheetBody').scrollTop = 0 }
@@ -86,7 +94,7 @@ function renderAuth(mode = 'login', msg = '', ok = '') {
     <form class="stack" data-form="login"><div class="field"><label>E-MAIL OU USUÁRIO</label><input id="aLogin" class="wide-input" autocomplete="username" autocapitalize="none" autocorrect="off" required></div>
     <div class="field"><label>SENHA</label><input id="aPass" class="wide-input" type="password" autocomplete="current-password" required></div>
     <div class="auth-err" id="aErr">${esc(msg)}</div>${ok ? `<div class="auth-ok">${esc(ok)}</div>` : ''}<button class="btn block" id="aBtn">Entrar</button></form>
-    <button class="linkbtn" data-act="authMode" data-m="forgot">Esqueci minha senha</button>${adminExists === false ? '<button class="linkbtn" data-act="authMode" data-m="setup">Primeiro acesso? Criar administrador</button>' : ''}${soloOn ? '<button class="linkbtn" data-act="authMode" data-m="solo">Vai treinar por conta própria? Criar conta</button>' : ''}`;
+    <button class="linkbtn" data-act="landing">← Conhecer o ARES GYM</button><button class="linkbtn" data-act="authMode" data-m="forgot">Esqueci minha senha</button>${adminExists === false ? '<button class="linkbtn" data-act="authMode" data-m="setup">Primeiro acesso? Criar administrador</button>' : ''}${soloOn ? '<button class="linkbtn" data-act="authMode" data-m="solo">Vai treinar por conta própria? Criar conta</button>' : ''}`;
   } else if (mode === 'forgot') {
     h += `<div><h1>Recuperar senha</h1></div><p class="sub">Enviaremos um link para o seu e-mail.</p><form class="stack" data-form="forgot"><div class="field"><label>E-MAIL</label><input id="aLogin" class="wide-input" type="email" autocomplete="email" required></div><div class="auth-err" id="aErr"></div><button class="btn block" id="aBtn">Enviar link</button></form>
     <span class="hint">Contas criadas só com “usuário” (sem e-mail) não têm recuperação: peça ao seu professor ou administrador.</span><button class="linkbtn" data-act="authMode" data-m="login">Voltar</button>`;
@@ -651,7 +659,7 @@ document.addEventListener('visibilitychange', async () => {
 const ACT = {
   go: d => { if (subj && !subj.self && ['students', 'professors', 'account', 'library'].includes(d.p)) { stopSubject(); subj = null } go(d.p) },
   closeSheet: () => closeSheet(), closeStudent: () => closeStudent(),
-  authMode: d => renderAuth(d.m), logout: async () => { saveStateNow(); stopSubject(); try { await sb.auth.signOut() } catch { } },
+  authMode: d => renderAuth(d.m), landing: () => showLanding('', true), landingLogin: () => renderAuth('login'), landingSetup: () => renderAuth('setup'), landingSolo: () => renderAuth('solo'), logout: async () => { saveStateNow(); stopSubject(); try { await sb.auth.signOut() } catch { } },
   theme: d => { setTheme(d.t); renderAccount() },
   changePw: async () => {
     const cur = $('pwCur').value, nw = $('pwNew').value, err = $('pwErr'); err.textContent = ''; if (nw.length < 6) { err.textContent = 'A nova senha precisa ter pelo menos 6 caracteres.'; return }
@@ -760,14 +768,14 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').classList.contains('hidden')) closeSheet() });
 
 /* ============ início ============ */
-if (!CONFIGURED) { renderAuth('login') }
+if (!CONFIGURED) { showLanding() }
 else {
   sb.auth.onAuthStateChange(async (event, session) => {
     const user = session && session.user;
     currentUser = user || null;
     if (registering) return;
     if (event === 'PASSWORD_RECOVERY') { renderAuth('reset'); return }
-    if (!user) { me = null; stopSubject(); subj = null; dismissTimer(); closeSheet(); await checkAdminExists(); await loadConfig(); await loadInvite(); const m = authMsg; authMsg = ''; renderAuth(invite ? 'invite' : 'login', m); return }
+    if (!user) { me = null; stopSubject(); subj = null; dismissTimer(); closeSheet(); await checkAdminExists(); await loadConfig(); await loadInvite(); const m = authMsg; authMsg = ''; if (invite) renderAuth('invite', m); else showLanding(m); return }
     if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') await boot(user);
   });
 }
