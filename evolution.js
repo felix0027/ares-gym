@@ -1,5 +1,5 @@
 // ARES GYM — tela de Evolução (filtros, metas, constância, distribuição muscular, força, corpo e histórico)
-import { $, esc, num, fmt, pad, keyOf, todayKey, parseKey, mondayOf, normalize, dayLabel, lineChart, X, exFor } from './util.js';
+import { $, esc, num, fmt, pad, keyOf, todayKey, parseKey, mondayOf, normalize, dayLabel, lineChart, X, exFor, exName, sameEx } from './util.js';
 
 let C = null; // contexto injetado pelo app.js
 export const init = ctx => { C = ctx };
@@ -53,7 +53,7 @@ function planLib(eid) {
   return PLAN_EX[eid];
 }
 function groupOf(entry) {
-  const lib = planLib(entry.eid);
+  const lib = entry.lib || planLib(entry.eid);
   if (lib && lib !== 'none' && X.MAP && X.MAP[lib]) { const m = (X.MAP[lib].primaryMuscles || [])[0]; if (m && DB_GROUP[m]) return DB_GROUP[m] }
   const n = normalize(entry.exercise);
   for (const [g, re] of KEYS) if (re.test(n)) return g;
@@ -138,9 +138,9 @@ function renderMuscles(list) {
 
 /* ---------- força ---------- */
 function exerciseSeries(name) {
-  const k = normalize(name), pts = [];
+  const pts = [];
   subj().sessions.forEach(s => {
-    const en = s.entries.find(e => normalize(e.exercise) === k); if (!en) return;
+    const en = s.entries.find(e => sameEx(e, name, e.lib)); if (!en) return;
     const sd = en.setsData && en.setsData.length ? en.setsData : [{ kg: num(en.load), reps: num(en.reps) }];
     const l = Math.max(...sd.map(x => num(x.kg)));
     if (l > 0) pts.push({ v: l, l: dayLabel(s.day), rm: sd.reduce((m, x) => Math.max(m, C.est1RM(num(x.kg), num(x.reps))), 0) });
@@ -157,7 +157,12 @@ export function renderExChart() {
 }
 function renderStrength() {
   const count = {};
-  subj().sessions.forEach(s => s.entries.forEach(e => { if (num(e.load) > 0 || (e.setsData && e.setsData.some(x => num(x.kg) > 0))) count[e.exercise] = (count[e.exercise] || 0) + 1 }));
+  subj().sessions.forEach(s => s.entries.forEach(e => {
+    if (!(num(e.load) > 0 || (e.setsData && e.setsData.some(x => num(x.kg) > 0)))) return;
+    const lib = e.lib && X.MAP[e.lib] ? X.MAP[e.lib] : null;
+    const label = lib ? exName(lib) : e.exercise;
+    count[label] = (count[label] || 0) + 1;
+  }));
   const names = Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b)), cur = $('exSel').value;
   $('exSel').innerHTML = names.length ? names.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('') : '<option value="">Nenhum exercício registrado</option>';
   renderExChart();

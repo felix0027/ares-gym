@@ -616,3 +616,63 @@ h1,h2,h3{text-wrap:balance}
  .landing-footer .landing-text-action{margin-left:0}
 }
 @media(prefers-reduced-motion:reduce){.landing-btn{transition:none}.landing-btn:hover{transform:none}}
+
+/* ---------- fase 1 visual: treino imersivo ---------- */
+.exercise.current{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac-line),0 14px 36px var(--ac-soft)}
+.gtag.now{background:var(--ac);color:var(--on-ac)}
+.setrow.next .setin{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac-soft)}
+.setrow.next .sn{color:var(--ac2)}
+.setrow.next .chk span{border-color:var(--ac)}
+.restbar{padding:16px 18px;border-radius:22px}
+.restbar .t{font-size:42px;min-width:104px}
+.restbar .lbl{font-size:10.5px;opacity:.75}
+.restbar .btns{flex-wrap:wrap;justify-content:flex-end}
+.restbar .btns button{padding:12px 14px;font-size:13px;border-radius:13px;min-height:44px}
+.restbar .progress{height:8px}
+.timer-number{font-size:clamp(72px,20vw,104px)}
+.pr-hero{font-size:54px;text-align:center;line-height:1.1;animation:prpop .5s ease}
+.pr-pop{position:fixed;inset:0;z-index:130;display:grid;place-items:center;pointer-events:none;padding:20px}
+.pr-pop-card{background:var(--s1);border:1px solid var(--gold);border-radius:24px;padding:26px 30px;text-align:center;display:grid;gap:5px;box-shadow:0 24px 70px #000a;animation:prpop .45s cubic-bezier(.2,1.4,.4,1);max-width:min(360px,92vw)}
+.pr-pop.out .pr-pop-card{opacity:0;transform:translateY(10px) scale(.97);transition:opacity .4s,transform .4s}
+.pr-trophy{font-size:52px;line-height:1.1}
+.pr-pop-card strong{font-size:22px;font-weight:850;letter-spacing:-.03em}
+.pr-pop-card span{font-size:15px;font-weight:700;color:var(--gold)}
+.pr-pop-card small{font-size:12px;color:var(--mut)}
+@keyframes prpop{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
+.pr-confetti{position:absolute;inset:0;overflow:hidden}
+.pr-confetti i{position:absolute;top:-4vh;width:9px;height:15px;border-radius:2px;opacity:0;animation:prfall 2.4s ease-in forwards}
+.pr-confetti i:nth-child(3n){background:var(--ac)}
+.pr-confetti i:nth-child(3n+1){background:var(--gold)}
+.pr-confetti i:nth-child(3n+2){background:var(--ac2)}
+.pr-confetti i:nth-child(1){left:6%;animation-delay:0s}.pr-confetti i:nth-child(2){left:12%;animation-delay:.15s}
+.pr-confetti i:nth-child(3){left:18%;animation-delay:.05s}.pr-confetti i:nth-child(4){left:24%;animation-delay:.3s}
+.pr-confetti i:nth-child(5){left:30%;animation-delay:.1s}.pr-confetti i:nth-child(6){left:36%;animation-delay:.25s}
+.pr-confetti i:nth-child(7){left:42%;animation-delay:0s}.pr-confetti i:nth-child(8){left:48%;animation-delay:.2s}
+.pr-confetti i:nth-child(9){left:54%;animation-delay:.08s}.pr-confetti i:nth-child(10){left:60%;animation-delay:.32s}
+.pr-confetti i:nth-child(11){left:66%;animation-delay:.12s}.pr-confetti i:nth-child(12){left:72%;animation-delay:.28s}
+.pr-confetti i:nth-child(13){left:78%;animation-delay:.04s}.pr-confetti i:nth-child(14){left:84%;animation-delay:.18s}
+.pr-confetti i:nth-child(15){left:88%;animation-delay:.38s}.pr-confetti i:nth-child(16){left:92%;animation-delay:.1s}
+.pr-confetti i:nth-child(17){left:96%;animation-delay:.22s}.pr-confetti i:nth-child(18){left:50%;animation-delay:.45s}
+@keyframes prfall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(108vh) rotate(560deg);opacity:.15}}
+@media(prefers-reduced-motion:reduce){.pr-pop-card,.pr-hero{animation:none}.pr-confetti{display:none}}
+
+/* ---------- fase 1 visual: desktop de verdade ---------- */
+@media(min-width:1024px){
+ header,main{max-width:1080px}
+ .sheet-body{max-width:680px}
+ .libgrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+ #exerciseList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+ #exerciseList>.empty{grid-column:1/-1}
+ .pills{flex-wrap:wrap;overflow:visible}
+ .chips{flex-wrap:wrap;overflow:visible}
+ #studentList,#professorsBody>.stack:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+ #studentList>.empty{grid-column:1/-1}
+ #page-diet #dietPlan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+ .thumb{width:84px;height:84px}
+ .ex-info h3{font-size:15.5px}
+ .page-title{font-size:38px}
+}
+@media(min-width:1440px){
+ header,main{max-width:1220px}
+ .libgrid{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
