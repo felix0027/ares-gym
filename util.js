@@ -109,6 +109,23 @@ const wset = s => new Set(normalize(s).split(' ').filter(Boolean).map(stem));
 export const exName = e => (X.tr[e.id] && X.tr[e.id].n) || e.name;
 export const exInstr = e => (X.tr[e.id] && X.tr[e.id].i) || e.instructions;
 export const hasPT = e => !!(X.tr[e.id] && X.tr[e.id].i);
+// Nomes equivalentes (inglês original + português) de um exercício da
+// biblioteca: o histórico antigo pode ter o nome em inglês e o plano novo
+// em português — os dois precisam casar para última carga, PR e evolução.
+export function exAliases(name, lib) {
+  const out = new Set();
+  if (name) out.add(normalize(name));
+  const e = lib && lib !== 'none' ? X.MAP[lib] : null;
+  if (e) { out.add(normalize(e.name)); out.add(normalize(exName(e))) }
+  else if (name && X.DB.length) {
+    const k = normalize(name);
+    const hit = X.DB.find(x => normalize(x.name) === k || normalize(exName(x)) === k);
+    if (hit) { out.add(normalize(hit.name)); out.add(normalize(exName(hit))) }
+  }
+  return out;
+}
+export const sameEx = (entry, name, lib) =>
+  (!!lib && lib !== 'none' && entry.lib === lib) || exAliases(name, lib).has(normalize(entry.exercise));
 function prep(e) {
   e.primaryMuscles = e.primaryMuscles || []; e.secondaryMuscles = e.secondaryMuscles || []; e.instructions = e.instructions || []; e.images = e.images || [];
   e._nw = wset(e.name); const t = X.tr[e.id]; if (t && t.n) wset(t.n).forEach(w => e._nw.add(w));

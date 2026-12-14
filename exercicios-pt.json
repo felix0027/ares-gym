@@ -1,0 +1,2663 @@
+{
+"3_4_Sit-Up": {
+"n": "3/4 abdominal completo"
+},
+"90_90_Hamstring": {
+"n": "90/90 posterior de coxa"
+},
+"Ab_Crunch_Machine": {
+"n": "Abdômen crunch máquina"
+},
+"Ab_Roller": {
+"n": "Roda abdominal"
+},
+"Adductor": {
+"n": "Adutor"
+},
+"Adductor_Groin": {
+"n": "Adutor/virilha"
+},
+"Advanced_Kettlebell_Windmill": {
+"n": "Avançado kettlebell moinho de vento"
+},
+"Air_Bike": {
+"n": "Abdominal bicicleta"
+},
+"All_Fours_Quad_Stretch": {
+"n": "De quatro apoios quadríceps alongamento"
+},
+"Alternate_Hammer_Curl": {
+"n": "Rosca martelo alternada"
+},
+"Alternate_Heel_Touchers": {
+"n": "Alternado calcanhar toques"
+},
+"Alternate_Incline_Dumbbell_Curl": {
+"n": "Alternado inclinado halter rosca"
+},
+"Alternate_Leg_Diagonal_Bound": {
+"n": "Alternado perna diagonal salto"
+},
+"Alternating_Cable_Shoulder_Press": {
+"n": "Alternado polia desenvolvimento"
+},
+"Alternating_Deltoid_Raise": {
+"n": "Alternado deltoide elevação"
+},
+"Alternating_Floor_Press": {
+"n": "Alternado chão press"
+},
+"Alternating_Hang_Clean": {
+"n": "Alternado suspenso clean"
+},
+"Alternating_Kettlebell_Press": {
+"n": "Alternado kettlebell press"
+},
+"Alternating_Kettlebell_Row": {
+"n": "Alternado kettlebell remada"
+},
+"Alternating_Renegade_Row": {
+"n": "Alternado renegado remada"
+},
+"Ankle_Circles": {
+"n": "Tornozelo círculos"
+},
+"Ankle_On_The_Knee": {
+"n": "Tornozelo sobre o joelho"
+},
+"Anterior_Tibialis-SMR": {
+"n": "Anterior tibial liberação miofascial"
+},
+"Anti-Gravity_Press": {
+"n": "Anti gravidade press"
+},
+"Aqua_Jogging": {
+"n": "Aquático corrida leve"
+},
+"Arm_Circles": {
+"n": "Braço círculos"
+},
+"Arnold_Dumbbell_Press": {
+"n": "Desenvolvimento Arnold"
+},
+"Around_The_Worlds": {
+"n": "Ao redor o mundos"
+},
+"Atlas_Stone_Trainer": {
+"n": "Atlas pedra treinador"
+},
+"Atlas_Stones": {
+"n": "Atlas pedras"
+},
+"Axle_Deadlift": {
+"n": "Eixo grosso levantamento terra"
+},
+"Back_Flyes_-_With_Bands": {
+"n": "Costas crucifixos — com elásticos"
+},
+"Backward_Drag": {
+"n": "Para trás arrasto"
+},
+"Backward_Medicine_Ball_Throw": {
+"n": "Para trás medicinal bola arremesso"
+},
+"Balance_Board": {
+"n": "Equilíbrio prancha"
+},
+"Ball_Leg_Curl": {
+"n": "Bola flexora"
+},
+"Band_Assisted_Pull-Up": {
+"n": "Assistido barra fixa com elástico"
+},
+"Band_Good_Morning": {
+"n": "Bom manhã com elástico"
+},
+"Band_Good_Morning_Pull_Through": {
+"n": "Bom manhã (puxada através) com elástico"
+},
+"Band_Hip_Adductions": {
+"n": "Quadril aduções com elástico"
+},
+"Band_Pull_Apart": {
+"n": "Puxada afastado com elástico"
+},
+"Band_Skull_Crusher": {
+"n": "Tríceps testa com elástico"
+},
+"Barbell_Ab_Rollout": {
+"n": "Abdômen rolamento com barra"
+},
+"Barbell_Ab_Rollout_-_On_Knees": {
+"n": "Abdômen rolamento — sobre joelhos com barra"
+},
+"Barbell_Bench_Press_-_Medium_Grip": {
+"n": "Supino — pegada média com barra"
+},
+"Barbell_Curl": {
+"n": "Rosca direta com barra"
+},
+"Barbell_Curls_Lying_Against_An_Incline": {
+"n": "Roscas deitado contra um inclinado com barra"
+},
+"Barbell_Deadlift": {
+"n": "Levantamento terra com barra"
+},
+"Barbell_Full_Squat": {
+"n": "Completo agachamento com barra"
+},
+"Barbell_Glute_Bridge": {
+"n": "Ponte de glúteo com barra"
+},
+"Barbell_Guillotine_Bench_Press": {
+"n": "Guilhotina supino com barra"
+},
+"Barbell_Hack_Squat": {
+"n": "Hack agachamento com barra"
+},
+"Barbell_Hip_Thrust": {
+"n": "Elevação pélvica com barra"
+},
+"Barbell_Incline_Bench_Press_-_Medium_Grip": {
+"n": "Inclinado supino — pegada média com barra"
+},
+"Barbell_Incline_Shoulder_Raise": {
+"n": "Inclinado ombro elevação com barra"
+},
+"Barbell_Lunge": {
+"n": "Afundo com barra"
+},
+"Barbell_Rear_Delt_Row": {
+"n": "Deltoide posterior remada com barra"
+},
+"Barbell_Rollout_from_Bench": {
+"n": "Rolamento de banco com barra"
+},
+"Barbell_Seated_Calf_Raise": {
+"n": "Sentado elevação de panturrilha com barra"
+},
+"Barbell_Shoulder_Press": {
+"n": "Desenvolvimento com barra"
+},
+"Barbell_Shrug": {
+"n": "Encolhimento com barra"
+},
+"Barbell_Shrug_Behind_The_Back": {
+"n": "Encolhimento atrás o costas com barra"
+},
+"Barbell_Side_Bend": {
+"n": "Lateral flexão com barra"
+},
+"Barbell_Side_Split_Squat": {
+"n": "Lateral dividido agachamento com barra"
+},
+"Barbell_Squat": {
+"n": "Agachamento livre com barra"
+},
+"Barbell_Squat_To_A_Bench": {
+"n": "Agachamento para um banco com barra"
+},
+"Barbell_Step_Ups": {
+"n": "Passo subidas com barra"
+},
+"Barbell_Walking_Lunge": {
+"n": "Caminhando afundo com barra"
+},
+"Battling_Ropes": {
+"n": "De batalha cordas"
+},
+"Bear_Crawl_Sled_Drags": {
+"n": "Urso engatinhar trenó arrastos"
+},
+"Behind_Head_Chest_Stretch": {
+"n": "Atrás cabeça peito alongamento"
+},
+"Bench_Dips": {
+"n": "Banco paralelas"
+},
+"Bench_Jump": {
+"n": "Banco salto"
+},
+"Bench_Press_-_Powerlifting": {
+"n": "Supino — powerlifting"
+},
+"Bench_Press_-_With_Bands": {
+"n": "Supino — com elásticos"
+},
+"Bench_Press_with_Chains": {
+"n": "Supino com correntes"
+},
+"Bench_Sprint": {
+"n": "Banco tiro"
+},
+"Bent-Arm_Barbell_Pullover": {
+"n": "Curvado braço barra pullover"
+},
+"Bent-Arm_Dumbbell_Pullover": {
+"n": "Curvado braço halter pullover"
+},
+"Bent-Knee_Hip_Raise": {
+"n": "Curvado joelho quadril elevação"
+},
+"Bent_Over_Barbell_Row": {
+"n": "Remada curvada com barra"
+},
+"Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench": {
+"n": "Curvado halter deltoide posterior elevação com cabeça sobre banco"
+},
+"Bent_Over_Low-Pulley_Side_Lateral": {
+"n": "Curvado baixo polia lateral"
+},
+"Bent_Over_One-Arm_Long_Bar_Row": {
+"n": "Curvado unilateral longo barra remada"
+},
+"Bent_Over_Two-Arm_Long_Bar_Row": {
+"n": "Curvado com os com os dois braços longo barra remada"
+},
+"Bent_Over_Two-Dumbbell_Row": {
+"n": "Curvado dois halter remada"
+},
+"Bent_Over_Two-Dumbbell_Row_With_Palms_In": {
+"n": "Curvado dois halter remada com palmas em"
+},
+"Bent_Press": {
+"n": "Curvado press"
+},
+"Bicycling": {
+"n": "Bicicleta"
+},
+"Bicycling_Stationary": {
+"n": "Bicicleta ergométrica"
+},
+"Board_Press": {
+"n": "Prancha press"
+},
+"Body-Up": {
+"n": "Corpo para cima"
+},
+"Body_Tricep_Press": {
+"n": "Corpo tríceps press"
+},
+"Bodyweight_Flyes": {
+"n": "Peso do corpo crucifixos"
+},
+"Bodyweight_Mid_Row": {
+"n": "Peso do corpo meio remada"
+},
+"Bodyweight_Squat": {
+"n": "Peso do corpo agachamento"
+},
+"Bodyweight_Walking_Lunge": {
+"n": "Peso do corpo caminhando afundo"
+},
+"Bosu_Ball_Cable_Crunch_With_Side_Bends": {
+"n": "BOSU bola polia crunch com lateral flexões"
+},
+"Bottoms-Up_Clean_From_The_Hang_Position": {
+"n": "De baixo para cima clean de o suspenso posição"
+},
+"Bottoms_Up": {
+"n": "De baixo para cima"
+},
+"Box_Jump_Multiple_Response": {
+"n": "Caixa salto (múltiplo resposta)"
+},
+"Box_Skip": {
+"n": "Caixa salto"
+},
+"Box_Squat": {
+"n": "Caixa agachamento"
+},
+"Box_Squat_with_Bands": {
+"n": "Caixa agachamento com elásticos"
+},
+"Box_Squat_with_Chains": {
+"n": "Caixa agachamento com correntes"
+},
+"Brachialis-SMR": {
+"n": "Braquial liberação miofascial"
+},
+"Bradford_Rocky_Presses": {
+"n": "Bradford/Rocky press"
+},
+"Burpees": {
+"n": "Burpees"
+},
+"Butt-Ups": {
+"n": "Glúteo subidas"
+},
+"Butt_Lift_Bridge": {
+"n": "Glúteo levantamento (ponte)"
+},
+"Butterfly": {
+"n": "Peck deck (crucifixo na máquina)"
+},
+"Cable_Chest_Press": {
+"n": "Supino na máquina na polia"
+},
+"Cable_Crossover": {
+"n": "Cross over na polia"
+},
+"Cable_Crunch": {
+"n": "Crunch na polia"
+},
+"Cable_Deadlifts": {
+"n": "Levantamentos terra na polia"
+},
+"Cable_Hammer_Curls_-_Rope_Attachment": {
+"n": "Martelo roscas — corda acessório na polia"
+},
+"Cable_Hip_Adduction": {
+"n": "Quadril adução na polia"
+},
+"Cable_Incline_Pushdown": {
+"n": "Inclinado extensão na polia na polia"
+},
+"Cable_Incline_Triceps_Extension": {
+"n": "Inclinado tríceps extensão na polia"
+},
+"Cable_Internal_Rotation": {
+"n": "Interno rotação na polia"
+},
+"Cable_Iron_Cross": {
+"n": "Crucifixo de ferro na polia"
+},
+"Cable_Judo_Flip": {
+"n": "Judô virada na polia"
+},
+"Cable_Lying_Triceps_Extension": {
+"n": "Deitado tríceps extensão na polia"
+},
+"Cable_One_Arm_Tricep_Extension": {
+"n": "Unilateral tríceps extensão na polia"
+},
+"Cable_Preacher_Curl": {
+"n": "Rosca cott na polia"
+},
+"Cable_Rear_Delt_Fly": {
+"n": "Deltoide posterior crucifixo na polia"
+},
+"Cable_Reverse_Crunch": {
+"n": "Inverso crunch na polia"
+},
+"Cable_Rope_Overhead_Triceps_Extension": {
+"n": "Corda acima da cabeça tríceps extensão na polia"
+},
+"Cable_Rope_Rear-Delt_Rows": {
+"n": "Corda deltoide posterior remadas na polia"
+},
+"Cable_Russian_Twists": {
+"n": "Russo torções na polia"
+},
+"Cable_Seated_Crunch": {
+"n": "Sentado crunch na polia"
+},
+"Cable_Seated_Lateral_Raise": {
+"n": "Sentado elevação lateral na polia"
+},
+"Cable_Shoulder_Press": {
+"n": "Desenvolvimento na polia"
+},
+"Cable_Shrugs": {
+"n": "Encolhimentos na polia"
+},
+"Cable_Wrist_Curl": {
+"n": "Rosca de punho na polia"
+},
+"Calf-Machine_Shoulder_Shrug": {
+"n": "Panturrilha máquina ombro encolhimento"
+},
+"Calf_Press": {
+"n": "Panturrilha no leg press"
+},
+"Calf_Press_On_The_Leg_Press_Machine": {
+"n": "Panturrilha no leg press sobre o leg press máquina"
+},
+"Calf_Raise_On_A_Dumbbell": {
+"n": "Elevação de panturrilha sobre um halter"
+},
+"Calf_Raises_-_With_Bands": {
+"n": "Panturrilha elevações — com elásticos"
+},
+"Calf_Stretch_Elbows_Against_Wall": {
+"n": "Panturrilha alongamento cotovelos contra parede"
+},
+"Calf_Stretch_Hands_Against_Wall": {
+"n": "Panturrilha alongamento mãos contra parede"
+},
+"Calves-SMR": {
+"n": "Panturrilhas liberação miofascial"
+},
+"Car_Deadlift": {
+"n": "Carro levantamento terra"
+},
+"Car_Drivers": {
+"n": "Carro motoristas"
+},
+"Carioca_Quick_Step": {
+"n": "Carioca rápido passo"
+},
+"Cat_Stretch": {
+"n": "Gato alongamento"
+},
+"Catch_and_Overhead_Throw": {
+"n": "Pegada e acima da cabeça arremesso"
+},
+"Chain_Handle_Extension": {
+"n": "Corrente alça extensão"
+},
+"Chain_Press": {
+"n": "Corrente press"
+},
+"Chair_Leg_Extended_Stretch": {
+"n": "Cadeira perna estendido alongamento"
+},
+"Chair_Lower_Back_Stretch": {
+"n": "Cadeira inferior costas alongamento"
+},
+"Chair_Squat": {
+"n": "Cadeira agachamento"
+},
+"Chair_Upper_Body_Stretch": {
+"n": "Cadeira superior corpo alongamento"
+},
+"Chest_And_Front_Of_Shoulder_Stretch": {
+"n": "Peito e frontal de ombro alongamento"
+},
+"Chest_Push_from_3_point_stance": {
+"n": "Peito empurrar de 3 ponto base"
+},
+"Chest_Push_multiple_response": {
+"n": "Peito empurrar (múltiplo resposta)"
+},
+"Chest_Push_single_response": {
+"n": "Peito empurrar (unilateral resposta)"
+},
+"Chest_Push_with_Run_Release": {
+"n": "Peito empurrar com corrida liberação"
+},
+"Chest_Stretch_on_Stability_Ball": {
+"n": "Peito alongamento sobre bola suíça"
+},
+"Childs_Pose": {
+"n": "Postura da criança"
+},
+"Chin-Up": {
+"n": "Barra fixa supinada"
+},
+"Chin_To_Chest_Stretch": {
+"n": "Queixo para peito alongamento"
+},
+"Circus_Bell": {
+"n": "Circo sino"
+},
+"Clean": {
+"n": "Clean"
+},
+"Clean_Deadlift": {
+"n": "Clean levantamento terra"
+},
+"Clean_Pull": {
+"n": "Clean puxada"
+},
+"Clean_Shrug": {
+"n": "Clean encolhimento"
+},
+"Clean_and_Jerk": {
+"n": "Arremesso (clean and jerk)"
+},
+"Clean_and_Press": {
+"n": "Clean e press"
+},
+"Clean_from_Blocks": {
+"n": "Clean de blocos"
+},
+"Clock_Push-Up": {
+"n": "Relógio flexão de braço"
+},
+"Close-Grip_Barbell_Bench_Press": {
+"n": "Pegada fechada barra supino"
+},
+"Close-Grip_Dumbbell_Press": {
+"n": "Pegada fechada halter press"
+},
+"Close-Grip_EZ-Bar_Curl_with_Band": {
+"n": "Pegada fechada barra rosca com elástico"
+},
+"Close-Grip_EZ-Bar_Press": {
+"n": "Pegada fechada barra press"
+},
+"Close-Grip_EZ_Bar_Curl": {
+"n": "Pegada fechada barra rosca"
+},
+"Close-Grip_Front_Lat_Pulldown": {
+"n": "Puxada alta fechada"
+},
+"Close-Grip_Push-Up_off_of_a_Dumbbell": {
+"n": "Pegada fechada flexão de braço para fora de um halter"
+},
+"Close-Grip_Standing_Barbell_Curl": {
+"n": "Pegada fechada em pé barra rosca"
+},
+"Cocoons": {
+"n": "Casulos"
+},
+"Conans_Wheel": {
+"n": "Roda de Conan"
+},
+"Concentration_Curls": {
+"n": "Rosca concentrada"
+},
+"Cross-Body_Crunch": {
+"n": "Cruzado corpo crunch"
+},
+"Cross_Body_Hammer_Curl": {
+"n": "Cruzado corpo rosca martelo"
+},
+"Cross_Over_-_With_Bands": {
+"n": "Cruzado acima — com elásticos"
+},
+"Crossover_Reverse_Lunge": {
+"n": "Cruzado acima inverso afundo"
+},
+"Crucifix": {
+"n": "Crucifixo"
+},
+"Crunch_-_Hands_Overhead": {
+"n": "Crunch — mãos acima da cabeça"
+},
+"Crunch_-_Legs_On_Exercise_Ball": {
+"n": "Crunch — pernas sobre bola suíça"
+},
+"Crunches": {
+"n": "Abdominal crunch"
+},
+"Cuban_Press": {
+"n": "Cubana press"
+},
+"Dancers_Stretch": {
+"n": "Alongamento do dançarino"
+},
+"Dead_Bug": {
+"n": "Morto inseto"
+},
+"Deadlift_with_Bands": {
+"n": "Levantamento terra com elásticos"
+},
+"Deadlift_with_Chains": {
+"n": "Levantamento terra com correntes"
+},
+"Decline_Barbell_Bench_Press": {
+"n": "Declinado barra supino"
+},
+"Decline_Close-Grip_Bench_To_Skull_Crusher": {
+"n": "Declinado pegada fechada banco para tríceps testa"
+},
+"Decline_Crunch": {
+"n": "Declinado crunch"
+},
+"Decline_Dumbbell_Bench_Press": {
+"n": "Declinado halter supino"
+},
+"Decline_Dumbbell_Flyes": {
+"n": "Declinado halter crucifixos"
+},
+"Decline_Dumbbell_Triceps_Extension": {
+"n": "Declinado halter tríceps extensão"
+},
+"Decline_EZ_Bar_Triceps_Extension": {
+"n": "Declinado barra tríceps extensão"
+},
+"Decline_Oblique_Crunch": {
+"n": "Declinado oblíquo crunch"
+},
+"Decline_Push-Up": {
+"n": "Declinado flexão de braço"
+},
+"Decline_Reverse_Crunch": {
+"n": "Declinado inverso crunch"
+},
+"Decline_Smith_Press": {
+"n": "Declinado Smith press"
+},
+"Deficit_Deadlift": {
+"n": "Déficit levantamento terra"
+},
+"Depth_Jump_Leap": {
+"n": "Profundidade salto salto"
+},
+"Dip_Machine": {
+"n": "Paralela máquina"
+},
+"Dips_-_Chest_Version": {
+"n": "Paralela (peito)"
+},
+"Dips_-_Triceps_Version": {
+"n": "Paralela (tríceps)"
+},
+"Donkey_Calf_Raises": {
+"n": "Burro panturrilha elevações"
+},
+"Double_Kettlebell_Alternating_Hang_Clean": {
+"n": "Duplo kettlebell alternado suspenso clean"
+},
+"Double_Kettlebell_Jerk": {
+"n": "Duplo kettlebell jerk"
+},
+"Double_Kettlebell_Push_Press": {
+"n": "Duplo kettlebell empurrar press"
+},
+"Double_Kettlebell_Snatch": {
+"n": "Duplo kettlebell arranco"
+},
+"Double_Kettlebell_Windmill": {
+"n": "Duplo kettlebell moinho de vento"
+},
+"Double_Leg_Butt_Kick": {
+"n": "Duplo perna glúteo chute"
+},
+"Downward_Facing_Balance": {
+"n": "Voltado para baixo equilíbrio"
+},
+"Drag_Curl": {
+"n": "Rosca arrastada"
+},
+"Drop_Push": {
+"n": "Queda empurrar"
+},
+"Dumbbell_Alternate_Bicep_Curl": {
+"n": "Alternado bíceps rosca com halter"
+},
+"Dumbbell_Bench_Press": {
+"n": "Supino reto com halteres"
+},
+"Dumbbell_Bench_Press_with_Neutral_Grip": {
+"n": "Supino com pegada neutra com halter"
+},
+"Dumbbell_Bicep_Curl": {
+"n": "Rosca direta com halteres"
+},
+"Dumbbell_Clean": {
+"n": "Clean com halter"
+},
+"Dumbbell_Floor_Press": {
+"n": "Chão press com halter"
+},
+"Dumbbell_Flyes": {
+"n": "Crucifixo com halteres"
+},
+"Dumbbell_Incline_Row": {
+"n": "Inclinado remada com halter"
+},
+"Dumbbell_Incline_Shoulder_Raise": {
+"n": "Inclinado ombro elevação com halter"
+},
+"Dumbbell_Lunges": {
+"n": "Afundo com halteres"
+},
+"Dumbbell_Lying_One-Arm_Rear_Lateral_Raise": {
+"n": "Deitado unilateral posterior elevação lateral com halter"
+},
+"Dumbbell_Lying_Pronation": {
+"n": "Deitado pronação com halter"
+},
+"Dumbbell_Lying_Rear_Lateral_Raise": {
+"n": "Deitado posterior elevação lateral com halter"
+},
+"Dumbbell_Lying_Supination": {
+"n": "Deitado supinação com halter"
+},
+"Dumbbell_One-Arm_Shoulder_Press": {
+"n": "Unilateral desenvolvimento com halter"
+},
+"Dumbbell_One-Arm_Triceps_Extension": {
+"n": "Unilateral tríceps extensão com halter"
+},
+"Dumbbell_One-Arm_Upright_Row": {
+"n": "Unilateral remada alta com halter"
+},
+"Dumbbell_Prone_Incline_Curl": {
+"n": "Pronado inclinado rosca com halter"
+},
+"Dumbbell_Raise": {
+"n": "Elevação com halter"
+},
+"Dumbbell_Rear_Lunge": {
+"n": "Posterior afundo com halter"
+},
+"Dumbbell_Scaption": {
+"n": "Scaption com halter"
+},
+"Dumbbell_Seated_Box_Jump": {
+"n": "Sentado caixa salto com halter"
+},
+"Dumbbell_Seated_One-Leg_Calf_Raise": {
+"n": "Sentado unilateral elevação de panturrilha com halter"
+},
+"Dumbbell_Shoulder_Press": {
+"n": "Desenvolvimento com halteres"
+},
+"Dumbbell_Shrug": {
+"n": "Encolhimento com halteres"
+},
+"Dumbbell_Side_Bend": {
+"n": "Lateral flexão com halter"
+},
+"Dumbbell_Squat": {
+"n": "Agachamento com halter"
+},
+"Dumbbell_Squat_To_A_Bench": {
+"n": "Agachamento para um banco com halter"
+},
+"Dumbbell_Step_Ups": {
+"n": "Passo subidas com halter"
+},
+"Dumbbell_Tricep_Extension_-Pronated_Grip": {
+"n": "Tríceps extensão pronado pegada com halter"
+},
+"Dynamic_Back_Stretch": {
+"n": "Dinâmico costas alongamento"
+},
+"Dynamic_Chest_Stretch": {
+"n": "Dinâmico peito alongamento"
+},
+"EZ-Bar_Curl": {
+"n": "Rosca com barra"
+},
+"EZ-Bar_Skullcrusher": {
+"n": "Tríceps testa com barra"
+},
+"Elbow_Circles": {
+"n": "Cotovelo círculos"
+},
+"Elbow_to_Knee": {
+"n": "Cotovelo para joelho"
+},
+"Elbows_Back": {
+"n": "Cotovelos costas"
+},
+"Elevated_Back_Lunge": {
+"n": "Elevado costas afundo"
+},
+"Elevated_Cable_Rows": {
+"n": "Elevado polia remadas"
+},
+"Elliptical_Trainer": {
+"n": "Elíptico"
+},
+"Exercise_Ball_Crunch": {
+"n": "Bola suíça crunch"
+},
+"Exercise_Ball_Pull-In": {
+"n": "Bola suíça puxada em"
+},
+"Extended_Range_One-Arm_Kettlebell_Floor_Press": {
+"n": "Estendido amplitude unilateral kettlebell chão press"
+},
+"External_Rotation": {
+"n": "Externo rotação"
+},
+"External_Rotation_with_Band": {
+"n": "Externo rotação com elástico"
+},
+"External_Rotation_with_Cable": {
+"n": "Externo rotação na polia"
+},
+"Face_Pull": {
+"n": "Face pull na polia"
+},
+"Fan_Bike": {
+"n": "Ventilador bicicleta"
+},
+"Farmers_Walk": {
+"n": "Caminhada do fazendeiro"
+},
+"Fast_Skipping": {
+"n": "Rápido pulando corda"
+},
+"Finger_Curls": {
+"n": "Dedo roscas"
+},
+"Flat_Bench_Cable_Flyes": {
+"n": "Banco reto polia crucifixos"
+},
+"Flat_Bench_Leg_Pull-In": {
+"n": "Banco reto perna puxada em"
+},
+"Flat_Bench_Lying_Leg_Raise": {
+"n": "Banco reto deitado elevação de pernas"
+},
+"Flexor_Incline_Dumbbell_Curls": {
+"n": "Flexor inclinado halter roscas"
+},
+"Floor_Glute-Ham_Raise": {
+"n": "Chão glúteo posterior elevação"
+},
+"Floor_Press": {
+"n": "Chão press"
+},
+"Floor_Press_with_Chains": {
+"n": "Chão press com correntes"
+},
+"Flutter_Kicks": {
+"n": "Tesoura chutes"
+},
+"Foot-SMR": {
+"n": "Pé liberação miofascial"
+},
+"Forward_Drag_with_Press": {
+"n": "Para frente arrasto com press"
+},
+"Frankenstein_Squat": {
+"n": "Frankenstein agachamento"
+},
+"Freehand_Jump_Squat": {
+"n": "Sem apoio salto agachamento"
+},
+"Frog_Hops": {
+"n": "Sapo saltinhos"
+},
+"Frog_Sit-Ups": {
+"n": "Sapo sentar subidas"
+},
+"Front_Barbell_Squat": {
+"n": "Agachamento frontal com barra"
+},
+"Front_Barbell_Squat_To_A_Bench": {
+"n": "Frontal barra agachamento para um banco"
+},
+"Front_Box_Jump": {
+"n": "Frontal caixa salto"
+},
+"Front_Cable_Raise": {
+"n": "Frontal polia elevação"
+},
+"Front_Cone_Hops_or_hurdle_hops": {
+"n": "Frontal cone saltinhos (ou barreira saltinhos)"
+},
+"Front_Dumbbell_Raise": {
+"n": "Elevação frontal com halteres"
+},
+"Front_Incline_Dumbbell_Raise": {
+"n": "Frontal inclinado halter elevação"
+},
+"Front_Leg_Raises": {
+"n": "Frontal perna elevações"
+},
+"Front_Plate_Raise": {
+"n": "Frontal anilha elevação"
+},
+"Front_Raise_And_Pullover": {
+"n": "Elevação frontal e pullover"
+},
+"Front_Squat_Clean_Grip": {
+"n": "Frontal agachamento (clean pegada)"
+},
+"Front_Squats_With_Two_Kettlebells": {
+"n": "Frontal agachamentos com dois kettlebells"
+},
+"Front_Two-Dumbbell_Raise": {
+"n": "Frontal dois halter elevação"
+},
+"Full_Range-Of-Motion_Lat_Pulldown": {
+"n": "Amplitude completa de movimento puxada alta"
+},
+"Gironda_Sternum_Chins": {
+"n": "Gironda esterno barras supinadas"
+},
+"Glute_Ham_Raise": {
+"n": "Glúteo posterior elevação"
+},
+"Glute_Kickback": {
+"n": "Coice de glúteo"
+},
+"Goblet_Squat": {
+"n": "Goblet agachamento"
+},
+"Good_Morning": {
+"n": "Good morning (flexão de quadril com barra)"
+},
+"Good_Morning_off_Pins": {
+"n": "Bom manhã para fora pinos"
+},
+"Gorilla_Chin_Crunch": {
+"n": "Gorila queixo/crunch"
+},
+"Groin_and_Back_Stretch": {
+"n": "Virilha e costas alongamento"
+},
+"Groiners": {
+"n": "Groiners"
+},
+"Hack_Squat": {
+"n": "Hack squat"
+},
+"Hammer_Curls": {
+"n": "Rosca martelo"
+},
+"Hammer_Grip_Incline_DB_Bench_Press": {
+"n": "Martelo pegada inclinado halter supino"
+},
+"Hamstring-SMR": {
+"n": "Posterior de coxa liberação miofascial"
+},
+"Hamstring_Stretch": {
+"n": "Posterior de coxa alongamento"
+},
+"Handstand_Push-Ups": {
+"n": "Parada de mão empurrar subidas"
+},
+"Hang_Clean": {
+"n": "Suspenso clean"
+},
+"Hang_Clean_-_Below_the_Knees": {
+"n": "Suspenso clean — abaixo joelhos"
+},
+"Hang_Snatch": {
+"n": "Suspenso arranco"
+},
+"Hang_Snatch_-_Below_Knees": {
+"n": "Suspenso arranco — abaixo joelhos"
+},
+"Hanging_Bar_Good_Morning": {
+"n": "Suspenso barra bom manhã"
+},
+"Hanging_Leg_Raise": {
+"n": "Elevação de pernas suspenso"
+},
+"Hanging_Pike": {
+"n": "Suspenso pike"
+},
+"Heaving_Snatch_Balance": {
+"n": "Levantamento arranco equilíbrio"
+},
+"Heavy_Bag_Thrust": {
+"n": "Pesado saco impulso"
+},
+"High_Cable_Curls": {
+"n": "Alto polia roscas"
+},
+"Hip_Circles_prone": {
+"n": "Quadril círculos (pronado)"
+},
+"Hip_Extension_with_Bands": {
+"n": "Quadril extensão com elásticos"
+},
+"Hip_Flexion_with_Band": {
+"n": "Quadril flexão com elástico"
+},
+"Hip_Lift_with_Band": {
+"n": "Quadril levantamento com elástico"
+},
+"Hug_A_Ball": {
+"n": "Abraço um bola"
+},
+"Hug_Knees_To_Chest": {
+"n": "Abraço joelhos para peito"
+},
+"Hurdle_Hops": {
+"n": "Barreira saltinhos"
+},
+"Hyperextensions_Back_Extensions": {
+"n": "Hiperextensão lombar"
+},
+"Hyperextensions_With_No_Hyperextension_Bench": {
+"n": "Hiperextensões com no hiperextensão banco"
+},
+"IT_Band_and_Glute_Stretch": {
+"n": "Elástico IT e glúteo alongamento"
+},
+"Iliotibial_Tract-SMR": {
+"n": "Iliotibial trato liberação miofascial"
+},
+"Inchworm": {
+"n": "Minhoca"
+},
+"Incline_Barbell_Triceps_Extension": {
+"n": "Inclinado barra tríceps extensão"
+},
+"Incline_Bench_Pull": {
+"n": "Inclinado banco puxada"
+},
+"Incline_Cable_Chest_Press": {
+"n": "Inclinado polia supino na máquina"
+},
+"Incline_Cable_Flye": {
+"n": "Inclinado polia crucifixo"
+},
+"Incline_Dumbbell_Bench_With_Palms_Facing_In": {
+"n": "Inclinado halter banco com palmas voltadas em"
+},
+"Incline_Dumbbell_Curl": {
+"n": "Inclinado halter rosca"
+},
+"Incline_Dumbbell_Flyes": {
+"n": "Crucifixo inclinado com halteres"
+},
+"Incline_Dumbbell_Flyes_-_With_A_Twist": {
+"n": "Inclinado halter crucifixos — com um torção"
+},
+"Incline_Dumbbell_Press": {
+"n": "Supino inclinado com halteres"
+},
+"Incline_Hammer_Curls": {
+"n": "Inclinado martelo roscas"
+},
+"Incline_Inner_Biceps_Curl": {
+"n": "Inclinado interno bíceps rosca"
+},
+"Incline_Push-Up": {
+"n": "Inclinado flexão de braço"
+},
+"Incline_Push-Up_Close-Grip": {
+"n": "Inclinado flexão de braço pegada fechada"
+},
+"Incline_Push-Up_Depth_Jump": {
+"n": "Inclinado flexão de braço profundidade salto"
+},
+"Incline_Push-Up_Medium": {
+"n": "Inclinado flexão de braço médio"
+},
+"Incline_Push-Up_Reverse_Grip": {
+"n": "Inclinado flexão de braço pegada invertida"
+},
+"Incline_Push-Up_Wide": {
+"n": "Inclinado flexão de braço aberto"
+},
+"Intermediate_Groin_Stretch": {
+"n": "Intermediário virilha alongamento"
+},
+"Intermediate_Hip_Flexor_and_Quad_Stretch": {
+"n": "Intermediário quadril flexor e quadríceps alongamento"
+},
+"Internal_Rotation_with_Band": {
+"n": "Interno rotação com elástico"
+},
+"Inverted_Row": {
+"n": "Invertido remada"
+},
+"Inverted_Row_with_Straps": {
+"n": "Invertido remada com alças"
+},
+"Iron_Cross": {
+"n": "Crucifixo de ferro"
+},
+"Iron_Crosses_stretch": {
+"n": "Ferro cruzamentos (alongamento)"
+},
+"Isometric_Chest_Squeezes": {
+"n": "Isométrico peito apertos"
+},
+"Isometric_Neck_Exercise_-_Front_And_Back": {
+"n": "Isométrico pescoço exercício — frontal e costas"
+},
+"Isometric_Neck_Exercise_-_Sides": {
+"n": "Isométrico pescoço exercício — lados"
+},
+"Isometric_Wipers": {
+"n": "Isométrico limpadores"
+},
+"JM_Press": {
+"n": "JM press"
+},
+"Jackknife_Sit-Up": {
+"n": "Canivete abdominal completo"
+},
+"Janda_Sit-Up": {
+"n": "Janda abdominal completo"
+},
+"Jefferson_Squats": {
+"n": "Jefferson agachamentos"
+},
+"Jerk_Balance": {
+"n": "Jerk equilíbrio"
+},
+"Jerk_Dip_Squat": {
+"n": "Jerk paralela agachamento"
+},
+"Jogging_Treadmill": {
+"n": "Corrida leve, esteira"
+},
+"Jumping_Jacks": {
+"n": "Polichinelo"
+},
+"Keg_Load": {
+"n": "Barril carga"
+},
+"Kettlebell_Arnold_Press": {
+"n": "Arnold press com kettlebell"
+},
+"Kettlebell_Dead_Clean": {
+"n": "Morto clean com kettlebell"
+},
+"Kettlebell_Figure_8": {
+"n": "Figura 8 com kettlebell"
+},
+"Kettlebell_Halo": {
+"n": "Halo com kettlebell"
+},
+"Kettlebell_Halo_With_Overhead_Extension": {
+"n": "Halo com acima da cabeça extensão com kettlebell"
+},
+"Kettlebell_Hang_Clean": {
+"n": "Suspenso clean com kettlebell"
+},
+"Kettlebell_One-Legged_Deadlift": {
+"n": "Um de perna levantamento terra com kettlebell"
+},
+"Kettlebell_Overhead_Triceps_Extension": {
+"n": "Acima da cabeça tríceps extensão com kettlebell"
+},
+"Kettlebell_Pass_Between_The_Legs": {
+"n": "Passagem entre o pernas com kettlebell"
+},
+"Kettlebell_Pirate_Ships": {
+"n": "Pirata navios com kettlebell"
+},
+"Kettlebell_Pistol_Squat": {
+"n": "Pistol agachamento com kettlebell"
+},
+"Kettlebell_Seated_Press": {
+"n": "Sentado press com kettlebell"
+},
+"Kettlebell_Seesaw_Press": {
+"n": "Gangorra press com kettlebell"
+},
+"Kettlebell_Sumo_High_Pull": {
+"n": "Sumô alto puxada com kettlebell"
+},
+"Kettlebell_Thruster": {
+"n": "Thruster com kettlebell"
+},
+"Kettlebell_Turkish_Get-Up_Lunge_style": {
+"n": "Turco levantar para cima (afundo estilo) com kettlebell"
+},
+"Kettlebell_Turkish_Get-Up_Squat_style": {
+"n": "Turco levantar para cima (agachamento estilo) com kettlebell"
+},
+"Kettlebell_Windmill": {
+"n": "Moinho de vento com kettlebell"
+},
+"Kickboard_Swimming": {
+"n": "Prancha de natação natação"
+},
+"Kipping_Muscle_Up": {
+"n": "Kipping músculo para cima"
+},
+"Knee_Across_The_Body": {
+"n": "Joelho através o corpo"
+},
+"Knee_Circles": {
+"n": "Joelho círculos"
+},
+"Knee_Hip_Raise_On_Parallel_Bars": {
+"n": "Joelho/quadril elevação sobre paralelo barras"
+},
+"Knee_Tuck_Jump": {
+"n": "Joelho grupado salto"
+},
+"Kneeling_Arm_Drill": {
+"n": "Ajoelhado braço exercício"
+},
+"Kneeling_Cable_Crunch_With_Alternating_Oblique_Twists": {
+"n": "Ajoelhado polia crunch com alternado oblíquo torções"
+},
+"Kneeling_Cable_Triceps_Extension": {
+"n": "Ajoelhado polia tríceps extensão"
+},
+"Kneeling_Forearm_Stretch": {
+"n": "Ajoelhado antebraço alongamento"
+},
+"Kneeling_High_Pulley_Row": {
+"n": "Ajoelhado alto polia remada"
+},
+"Kneeling_Hip_Flexor": {
+"n": "Ajoelhado quadril flexor"
+},
+"Kneeling_Jump_Squat": {
+"n": "Ajoelhado salto agachamento"
+},
+"Kneeling_Single-Arm_High_Pulley_Row": {
+"n": "Ajoelhado unilateral alto polia remada"
+},
+"Kneeling_Squat": {
+"n": "Ajoelhado agachamento"
+},
+"Landmine_180s": {
+"n": "Landmine 180"
+},
+"Landmine_Linear_Jammer": {
+"n": "Landmine linear jammer"
+},
+"Lateral_Bound": {
+"n": "Lateral salto"
+},
+"Lateral_Box_Jump": {
+"n": "Lateral caixa salto"
+},
+"Lateral_Cone_Hops": {
+"n": "Lateral cone saltinhos"
+},
+"Lateral_Raise_-_With_Bands": {
+"n": "Elevação lateral — com elásticos"
+},
+"Latissimus_Dorsi-SMR": {
+"n": "Latíssimo do dorso liberação miofascial"
+},
+"Leg-Over_Floor_Press": {
+"n": "Perna acima chão press"
+},
+"Leg-Up_Hamstring_Stretch": {
+"n": "Perna para cima posterior de coxa alongamento"
+},
+"Leg_Extensions": {
+"n": "Cadeira extensora"
+},
+"Leg_Lift": {
+"n": "Perna levantamento"
+},
+"Leg_Press": {
+"n": "Leg press"
+},
+"Leg_Pull-In": {
+"n": "Puxada de pernas no banco"
+},
+"Leverage_Chest_Press": {
+"n": "Alavanca supino na máquina"
+},
+"Leverage_Deadlift": {
+"n": "Alavanca levantamento terra"
+},
+"Leverage_Decline_Chest_Press": {
+"n": "Alavanca declinado supino na máquina"
+},
+"Leverage_High_Row": {
+"n": "Alavanca alto remada"
+},
+"Leverage_Incline_Chest_Press": {
+"n": "Alavanca inclinado supino na máquina"
+},
+"Leverage_Iso_Row": {
+"n": "Alavanca iso remada"
+},
+"Leverage_Shoulder_Press": {
+"n": "Alavanca desenvolvimento"
+},
+"Leverage_Shrug": {
+"n": "Alavanca encolhimento"
+},
+"Linear_3-Part_Start_Technique": {
+"n": "Técnica de saída linear em 3 partes"
+},
+"Linear_Acceleration_Wall_Drill": {
+"n": "Linear aceleração parede exercício"
+},
+"Linear_Depth_Jump": {
+"n": "Linear profundidade salto"
+},
+"Log_Lift": {
+"n": "Tronco levantamento"
+},
+"London_Bridges": {
+"n": "Londres pontes"
+},
+"Looking_At_Ceiling": {
+"n": "Olhando para teto"
+},
+"Low_Cable_Crossover": {
+"n": "Baixo cruzado acima na polia"
+},
+"Low_Cable_Triceps_Extension": {
+"n": "Baixo polia tríceps extensão"
+},
+"Low_Pulley_Row_To_Neck": {
+"n": "Baixo polia remada para pescoço"
+},
+"Lower_Back-SMR": {
+"n": "Inferior costas liberação miofascial"
+},
+"Lower_Back_Curl": {
+"n": "Inferior costas rosca"
+},
+"Lunge_Pass_Through": {
+"n": "Afundo passagem através"
+},
+"Lunge_Sprint": {
+"n": "Afundo tiro"
+},
+"Lying_Bent_Leg_Groin": {
+"n": "Deitado curvado perna virilha"
+},
+"Lying_Cable_Curl": {
+"n": "Deitado polia rosca"
+},
+"Lying_Cambered_Barbell_Row": {
+"n": "Deitado curvada barra remada"
+},
+"Lying_Close-Grip_Bar_Curl_On_High_Pulley": {
+"n": "Deitado pegada fechada barra rosca sobre alto polia"
+},
+"Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head": {
+"n": "Deitado pegada fechada barra tríceps extensão atrás o cabeça"
+},
+"Lying_Close-Grip_Barbell_Triceps_Press_To_Chin": {
+"n": "Deitado pegada fechada barra tríceps press para queixo"
+},
+"Lying_Crossover": {
+"n": "Deitado cruzado acima"
+},
+"Lying_Dumbbell_Tricep_Extension": {
+"n": "Deitado halter tríceps extensão"
+},
+"Lying_Face_Down_Plate_Neck_Resistance": {
+"n": "Deitado rosto para baixo anilha pescoço resistência"
+},
+"Lying_Face_Up_Plate_Neck_Resistance": {
+"n": "Deitado rosto para cima anilha pescoço resistência"
+},
+"Lying_Glute": {
+"n": "Deitado glúteo"
+},
+"Lying_Hamstring": {
+"n": "Deitado posterior de coxa"
+},
+"Lying_High_Bench_Barbell_Curl": {
+"n": "Deitado alto banco barra rosca"
+},
+"Lying_Leg_Curls": {
+"n": "Mesa flexora"
+},
+"Lying_Machine_Squat": {
+"n": "Deitado máquina agachamento"
+},
+"Lying_One-Arm_Lateral_Raise": {
+"n": "Deitado unilateral elevação lateral"
+},
+"Lying_Prone_Quadriceps": {
+"n": "Deitado pronado quadríceps"
+},
+"Lying_Rear_Delt_Raise": {
+"n": "Deitado deltoide posterior elevação"
+},
+"Lying_Supine_Dumbbell_Curl": {
+"n": "Deitado supino halter rosca"
+},
+"Lying_T-Bar_Row": {
+"n": "Deitado cavalinho remada"
+},
+"Lying_Triceps_Press": {
+"n": "Tríceps testa"
+},
+"Machine_Bench_Press": {
+"n": "Supino com máquina"
+},
+"Machine_Bicep_Curl": {
+"n": "Bíceps rosca com máquina"
+},
+"Machine_Preacher_Curls": {
+"n": "Scott roscas com máquina"
+},
+"Machine_Shoulder_Military_Press": {
+"n": "Ombro (militar) press com máquina"
+},
+"Machine_Triceps_Extension": {
+"n": "Tríceps extensão com máquina"
+},
+"Medicine_Ball_Chest_Pass": {
+"n": "Medicinal bola peito passagem"
+},
+"Medicine_Ball_Full_Twist": {
+"n": "Medicinal bola completo torção"
+},
+"Medicine_Ball_Scoop_Throw": {
+"n": "Medicinal bola concha arremesso"
+},
+"Middle_Back_Shrug": {
+"n": "Meio costas encolhimento"
+},
+"Middle_Back_Stretch": {
+"n": "Meio costas alongamento"
+},
+"Mixed_Grip_Chin": {
+"n": "Pegada mista queixo"
+},
+"Monster_Walk": {
+"n": "Monstro caminhada"
+},
+"Mountain_Climbers": {
+"n": "Escalador (mountain climber)"
+},
+"Moving_Claw_Series": {
+"n": "Em movimento garra série"
+},
+"Muscle_Snatch": {
+"n": "Músculo arranco"
+},
+"Muscle_Up": {
+"n": "Músculo para cima"
+},
+"Narrow_Stance_Hack_Squats": {
+"n": "Fechado base hack agachamentos"
+},
+"Narrow_Stance_Leg_Press": {
+"n": "Leg press com base fechada"
+},
+"Narrow_Stance_Squats": {
+"n": "Fechado base agachamentos"
+},
+"Natural_Glute_Ham_Raise": {
+"n": "Elevação nórdica natural (glúteo e posterior)"
+},
+"Neck-SMR": {
+"n": "Pescoço liberação miofascial"
+},
+"Neck_Press": {
+"n": "Pescoço press"
+},
+"Oblique_Crunches": {
+"n": "Oblíquo crunches"
+},
+"Oblique_Crunches_-_On_The_Floor": {
+"n": "Oblíquo crunches — sobre o chão"
+},
+"Olympic_Squat": {
+"n": "Olímpico agachamento"
+},
+"On-Your-Back_Quad_Stretch": {
+"n": "Alongamento de quadríceps deitado de costas"
+},
+"On_Your_Side_Quad_Stretch": {
+"n": "Alongamento de quadríceps deitado de lado"
+},
+"One-Arm_Dumbbell_Row": {
+"n": "Remada unilateral com halter"
+},
+"One-Arm_Flat_Bench_Dumbbell_Flye": {
+"n": "Unilateral banco reto halter crucifixo"
+},
+"One-Arm_High-Pulley_Cable_Side_Bends": {
+"n": "Unilateral alto polia polia lateral flexões"
+},
+"One-Arm_Incline_Lateral_Raise": {
+"n": "Unilateral inclinado elevação lateral"
+},
+"One-Arm_Kettlebell_Clean": {
+"n": "Unilateral kettlebell clean"
+},
+"One-Arm_Kettlebell_Clean_and_Jerk": {
+"n": "Unilateral kettlebell clean e jerk"
+},
+"One-Arm_Kettlebell_Floor_Press": {
+"n": "Unilateral kettlebell chão press"
+},
+"One-Arm_Kettlebell_Jerk": {
+"n": "Unilateral kettlebell jerk"
+},
+"One-Arm_Kettlebell_Military_Press_To_The_Side": {
+"n": "Unilateral kettlebell desenvolvimento militar para o lateral"
+},
+"One-Arm_Kettlebell_Para_Press": {
+"n": "Unilateral kettlebell para press"
+},
+"One-Arm_Kettlebell_Push_Press": {
+"n": "Unilateral kettlebell empurrar press"
+},
+"One-Arm_Kettlebell_Row": {
+"n": "Unilateral kettlebell remada"
+},
+"One-Arm_Kettlebell_Snatch": {
+"n": "Unilateral kettlebell arranco"
+},
+"One-Arm_Kettlebell_Split_Jerk": {
+"n": "Unilateral kettlebell dividido jerk"
+},
+"One-Arm_Kettlebell_Split_Snatch": {
+"n": "Unilateral kettlebell dividido arranco"
+},
+"One-Arm_Kettlebell_Swings": {
+"n": "Unilateral kettlebell swings"
+},
+"One-Arm_Long_Bar_Row": {
+"n": "Unilateral longo barra remada"
+},
+"One-Arm_Medicine_Ball_Slam": {
+"n": "Unilateral medicinal bola arremesso no chão"
+},
+"One-Arm_Open_Palm_Kettlebell_Clean": {
+"n": "Unilateral aberto palma kettlebell clean"
+},
+"One-Arm_Overhead_Kettlebell_Squats": {
+"n": "Unilateral acima da cabeça kettlebell agachamentos"
+},
+"One-Arm_Side_Deadlift": {
+"n": "Unilateral levantamento terra"
+},
+"One-Arm_Side_Laterals": {
+"n": "Unilateral laterais"
+},
+"One-Legged_Cable_Kickback": {
+"n": "Um de perna polia coice"
+},
+"One_Arm_Against_Wall": {
+"n": "Unilateral contra parede"
+},
+"One_Arm_Chin-Up": {
+"n": "Unilateral barra fixa supinada"
+},
+"One_Arm_Dumbbell_Bench_Press": {
+"n": "Unilateral halter supino"
+},
+"One_Arm_Dumbbell_Preacher_Curl": {
+"n": "Unilateral halter rosca cott"
+},
+"One_Arm_Floor_Press": {
+"n": "Unilateral chão press"
+},
+"One_Arm_Lat_Pulldown": {
+"n": "Unilateral puxada alta"
+},
+"One_Arm_Pronated_Dumbbell_Triceps_Extension": {
+"n": "Unilateral pronado halter tríceps extensão"
+},
+"One_Arm_Supinated_Dumbbell_Triceps_Extension": {
+"n": "Unilateral supinado halter tríceps extensão"
+},
+"One_Half_Locust": {
+"n": "Um meio gafanhoto"
+},
+"One_Handed_Hang": {
+"n": "Um com a mão suspenso"
+},
+"One_Knee_To_Chest": {
+"n": "Um joelho para peito"
+},
+"One_Leg_Barbell_Squat": {
+"n": "Unilateral barra agachamento"
+},
+"Open_Palm_Kettlebell_Clean": {
+"n": "Aberto palma kettlebell clean"
+},
+"Otis-Up": {
+"n": "Otis para cima"
+},
+"Overhead_Cable_Curl": {
+"n": "Acima da cabeça polia rosca"
+},
+"Overhead_Lat": {
+"n": "Acima da cabeça dorsal"
+},
+"Overhead_Slam": {
+"n": "Acima da cabeça arremesso no chão"
+},
+"Overhead_Squat": {
+"n": "Acima da cabeça agachamento"
+},
+"Overhead_Stretch": {
+"n": "Acima da cabeça alongamento"
+},
+"Overhead_Triceps": {
+"n": "Acima da cabeça tríceps"
+},
+"Pallof_Press": {
+"n": "Pallof press"
+},
+"Pallof_Press_With_Rotation": {
+"n": "Pallof press com rotação"
+},
+"Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench": {
+"n": "Palmas para baixo halter rosca de punho acima um banco"
+},
+"Palms-Down_Wrist_Curl_Over_A_Bench": {
+"n": "Palmas para baixo rosca de punho acima um banco"
+},
+"Palms-Up_Barbell_Wrist_Curl_Over_A_Bench": {
+"n": "Palmas para cima barra rosca de punho acima um banco"
+},
+"Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench": {
+"n": "Palmas para cima halter rosca de punho acima um banco"
+},
+"Parallel_Bar_Dip": {
+"n": "Paralelo barra paralela"
+},
+"Pelvic_Tilt_Into_Bridge": {
+"n": "Inclinação pélvica para ponte"
+},
+"Peroneals-SMR": {
+"n": "Fibulares liberação miofascial"
+},
+"Peroneals_Stretch": {
+"n": "Fibulares alongamento"
+},
+"Physioball_Hip_Bridge": {
+"n": "Bola suíça quadril ponte"
+},
+"Pin_Presses": {
+"n": "Pino press"
+},
+"Piriformis-SMR": {
+"n": "Piriforme liberação miofascial"
+},
+"Plank": {
+"n": "Prancha"
+},
+"Plate_Pinch": {
+"n": "Anilha pinça"
+},
+"Plate_Twist": {
+"n": "Anilha torção"
+},
+"Platform_Hamstring_Slides": {
+"n": "Plataforma posterior de coxa deslizamentos"
+},
+"Plie_Dumbbell_Squat": {
+"n": "Plié halter agachamento"
+},
+"Plyo_Kettlebell_Pushups": {
+"n": "Pliométrico kettlebell flexões"
+},
+"Plyo_Push-up": {
+"n": "Pliométrico flexão de braço"
+},
+"Posterior_Tibialis_Stretch": {
+"n": "Posterior tibial alongamento"
+},
+"Power_Clean": {
+"n": "Power clean"
+},
+"Power_Clean_from_Blocks": {
+"n": "Potência clean de blocos"
+},
+"Power_Jerk": {
+"n": "Potência jerk"
+},
+"Power_Partials": {
+"n": "Potência parciais"
+},
+"Power_Snatch": {
+"n": "Potência arranco"
+},
+"Power_Snatch_from_Blocks": {
+"n": "Potência arranco de blocos"
+},
+"Power_Stairs": {
+"n": "Potência escadas"
+},
+"Preacher_Curl": {
+"n": "Rosca Scott"
+},
+"Preacher_Hammer_Dumbbell_Curl": {
+"n": "Scott martelo halter rosca"
+},
+"Press_Sit-Up": {
+"n": "Press abdominal completo"
+},
+"Prone_Manual_Hamstring": {
+"n": "Pronado manual posterior de coxa"
+},
+"Prowler_Sprint": {
+"n": "Prowler tiro"
+},
+"Pull_Through": {
+"n": "Puxada através"
+},
+"Pullups": {
+"n": "Barra fixa"
+},
+"Push-Up_Wide": {
+"n": "Flexão de braço aberta"
+},
+"Push-Ups_-_Close_Triceps_Position": {
+"n": "Empurrar subidas — fechado tríceps posição"
+},
+"Push-Ups_With_Feet_Elevated": {
+"n": "Empurrar subidas com pés elevado"
+},
+"Push-Ups_With_Feet_On_An_Exercise_Ball": {
+"n": "Empurrar subidas com pés sobre um bola suíça"
+},
+"Push_Press": {
+"n": "Empurrar press"
+},
+"Push_Press_-_Behind_the_Neck": {
+"n": "Empurrar press — atrás o pescoço"
+},
+"Push_Up_to_Side_Plank": {
+"n": "Flexão de braço para lateral prancha"
+},
+"Pushups": {
+"n": "Flexão de braço"
+},
+"Pushups_Close_and_Wide_Hand_Positions": {
+"n": "Flexões (fechado e aberto mão posições)"
+},
+"Pyramid": {
+"n": "Pirâmide"
+},
+"Quad_Stretch": {
+"n": "Quadríceps alongamento"
+},
+"Quadriceps-SMR": {
+"n": "Quadríceps liberação miofascial"
+},
+"Quick_Leap": {
+"n": "Rápido salto"
+},
+"Rack_Delivery": {
+"n": "Suporte entrega"
+},
+"Rack_Pull_with_Bands": {
+"n": "Suporte puxada com elásticos"
+},
+"Rack_Pulls": {
+"n": "Suporte puxadas"
+},
+"Rear_Leg_Raises": {
+"n": "Posterior perna elevações"
+},
+"Recumbent_Bike": {
+"n": "Reclinado bicicleta"
+},
+"Return_Push_from_Stance": {
+"n": "Retorno empurrar de base"
+},
+"Reverse_Band_Bench_Press": {
+"n": "Inverso elástico supino"
+},
+"Reverse_Band_Box_Squat": {
+"n": "Inverso elástico caixa agachamento"
+},
+"Reverse_Band_Deadlift": {
+"n": "Inverso elástico levantamento terra"
+},
+"Reverse_Band_Power_Squat": {
+"n": "Inverso elástico potência agachamento"
+},
+"Reverse_Band_Sumo_Deadlift": {
+"n": "Inverso elástico sumô levantamento terra"
+},
+"Reverse_Barbell_Curl": {
+"n": "Inverso barra rosca"
+},
+"Reverse_Barbell_Preacher_Curls": {
+"n": "Inverso barra Scott roscas"
+},
+"Reverse_Cable_Curl": {
+"n": "Inverso polia rosca"
+},
+"Reverse_Crunch": {
+"n": "Inverso crunch"
+},
+"Reverse_Flyes": {
+"n": "Crucifixo inverso"
+},
+"Reverse_Flyes_With_External_Rotation": {
+"n": "Inverso crucifixos com externo rotação"
+},
+"Reverse_Grip_Bent-Over_Rows": {
+"n": "Pegada invertida curvado remadas"
+},
+"Reverse_Grip_Triceps_Pushdown": {
+"n": "Pegada invertida tríceps extensão na polia"
+},
+"Reverse_Hyperextension": {
+"n": "Hiperextensão reversa"
+},
+"Reverse_Machine_Flyes": {
+"n": "Inverso máquina crucifixos"
+},
+"Reverse_Plate_Curls": {
+"n": "Inverso anilha roscas"
+},
+"Reverse_Triceps_Bench_Press": {
+"n": "Inverso tríceps supino"
+},
+"Rhomboids-SMR": {
+"n": "Romboides liberação miofascial"
+},
+"Rickshaw_Carry": {
+"n": "Rickshaw carregamento"
+},
+"Rickshaw_Deadlift": {
+"n": "Rickshaw levantamento terra"
+},
+"Ring_Dips": {
+"n": "Argola paralelas"
+},
+"Rocket_Jump": {
+"n": "Salto foguete"
+},
+"Rocking_Standing_Calf_Raise": {
+"n": "Balanço em pé elevação de panturrilha"
+},
+"Rocky_Pull-Ups_Pulldowns": {
+"n": "Rocky puxada subidas/puxadas"
+},
+"Romanian_Deadlift": {
+"n": "Levantamento terra romeno"
+},
+"Romanian_Deadlift_from_Deficit": {
+"n": "Romeno levantamento terra de déficit"
+},
+"Rope_Climb": {
+"n": "Corda escalada"
+},
+"Rope_Crunch": {
+"n": "Corda crunch"
+},
+"Rope_Jumping": {
+"n": "Corda saltando"
+},
+"Rope_Straight-Arm_Pulldown": {
+"n": "Corda reto braço puxada"
+},
+"Round_The_World_Shoulder_Stretch": {
+"n": "Redondo mundo ombro alongamento"
+},
+"Rowing_On_Water": {
+"n": "Remo, sobre água"
+},
+"Rowing_Stationary": {
+"n": "Remo ergométrico"
+},
+"Runners_Stretch": {
+"n": "Alongamento do corredor"
+},
+"Running_Treadmill": {
+"n": "Corrida, esteira"
+},
+"Russian_Twist": {
+"n": "Abdominal russo (Russian twist)"
+},
+"Sandbag_Load": {
+"n": "Saco de areia carga"
+},
+"Scapular_Pull-Up": {
+"n": "Escapular barra fixa"
+},
+"Scissor_Kick": {
+"n": "Tesoura chute"
+},
+"Scissors_Jump": {
+"n": "Tesoura salto"
+},
+"Seated_Band_Hamstring_Curl": {
+"n": "Sentado elástico posterior de coxa rosca"
+},
+"Seated_Barbell_Military_Press": {
+"n": "Sentado barra desenvolvimento militar"
+},
+"Seated_Barbell_Twist": {
+"n": "Sentado barra torção"
+},
+"Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension": {
+"n": "Sentado curvado unilateral halter tríceps extensão"
+},
+"Seated_Bent-Over_Rear_Delt_Raise": {
+"n": "Sentado curvado deltoide posterior elevação"
+},
+"Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": {
+"n": "Sentado curvado com os com os dois braços halter tríceps extensão"
+},
+"Seated_Biceps": {
+"n": "Sentado bíceps"
+},
+"Seated_Cable_Rows": {
+"n": "Remada baixa na polia"
+},
+"Seated_Cable_Shoulder_Press": {
+"n": "Sentado polia desenvolvimento"
+},
+"Seated_Calf_Raise": {
+"n": "Panturrilha sentado"
+},
+"Seated_Calf_Stretch": {
+"n": "Sentado panturrilha alongamento"
+},
+"Seated_Close-Grip_Concentration_Barbell_Curl": {
+"n": "Sentado pegada fechada concentrada barra rosca"
+},
+"Seated_Dumbbell_Curl": {
+"n": "Sentado halter rosca"
+},
+"Seated_Dumbbell_Inner_Biceps_Curl": {
+"n": "Sentado halter interno bíceps rosca"
+},
+"Seated_Dumbbell_Palms-Down_Wrist_Curl": {
+"n": "Sentado halter palmas para baixo rosca de punho"
+},
+"Seated_Dumbbell_Palms-Up_Wrist_Curl": {
+"n": "Sentado halter palmas para cima rosca de punho"
+},
+"Seated_Dumbbell_Press": {
+"n": "Desenvolvimento sentado com halteres"
+},
+"Seated_Flat_Bench_Leg_Pull-In": {
+"n": "Sentado banco reto perna puxada em"
+},
+"Seated_Floor_Hamstring_Stretch": {
+"n": "Sentado chão posterior de coxa alongamento"
+},
+"Seated_Front_Deltoid": {
+"n": "Sentado frontal deltoide"
+},
+"Seated_Glute": {
+"n": "Sentado glúteo"
+},
+"Seated_Good_Mornings": {
+"n": "Sentado bom manhãs"
+},
+"Seated_Hamstring": {
+"n": "Sentado posterior de coxa"
+},
+"Seated_Hamstring_and_Calf_Stretch": {
+"n": "Sentado posterior de coxa e panturrilha alongamento"
+},
+"Seated_Head_Harness_Neck_Resistance": {
+"n": "Sentado cabeça arnês pescoço resistência"
+},
+"Seated_Leg_Curl": {
+"n": "Cadeira flexora"
+},
+"Seated_Leg_Tucks": {
+"n": "Sentado perna grupados"
+},
+"Seated_One-Arm_Dumbbell_Palms-Down_Wrist_Curl": {
+"n": "Sentado unilateral halter palmas para baixo rosca de punho"
+},
+"Seated_One-Arm_Dumbbell_Palms-Up_Wrist_Curl": {
+"n": "Sentado unilateral halter palmas para cima rosca de punho"
+},
+"Seated_One-arm_Cable_Pulley_Rows": {
+"n": "Sentado unilateral polia polia remadas"
+},
+"Seated_Overhead_Stretch": {
+"n": "Sentado acima da cabeça alongamento"
+},
+"Seated_Palm-Up_Barbell_Wrist_Curl": {
+"n": "Sentado palma para cima barra rosca de punho"
+},
+"Seated_Palms-Down_Barbell_Wrist_Curl": {
+"n": "Sentado palmas para baixo barra rosca de punho"
+},
+"Seated_Side_Lateral_Raise": {
+"n": "Elevação lateral sentado"
+},
+"Seated_Triceps_Press": {
+"n": "Sentado tríceps press"
+},
+"Seated_Two-Arm_Palms-Up_Low-Pulley_Wrist_Curl": {
+"n": "Sentado com os com os dois braços palmas para cima baixo polia rosca de punho"
+},
+"See-Saw_Press_Alternating_Side_Press": {
+"n": "Press gangorra (alternado)"
+},
+"Shadow_Boxing": {
+"n": "Sombra boxe"
+},
+"Shotgun_Row": {
+"n": "Espingarda remada"
+},
+"Shoulder_Circles": {
+"n": "Ombro círculos"
+},
+"Shoulder_Press_-_With_Bands": {
+"n": "Desenvolvimento — com elásticos"
+},
+"Shoulder_Raise": {
+"n": "Ombro elevação"
+},
+"Shoulder_Stretch": {
+"n": "Ombro alongamento"
+},
+"Side-Lying_Floor_Stretch": {
+"n": "Lateral deitado chão alongamento"
+},
+"Side_Bridge": {
+"n": "Lateral ponte"
+},
+"Side_Hop-Sprint": {
+"n": "Lateral saltinho tiro"
+},
+"Side_Jackknife": {
+"n": "Lateral canivete"
+},
+"Side_Lateral_Raise": {
+"n": "Elevação lateral"
+},
+"Side_Laterals_to_Front_Raise": {
+"n": "Lateral laterais para elevação frontal"
+},
+"Side_Leg_Raises": {
+"n": "Lateral perna elevações"
+},
+"Side_Lying_Groin_Stretch": {
+"n": "Lateral deitado virilha alongamento"
+},
+"Side_Neck_Stretch": {
+"n": "Lateral pescoço alongamento"
+},
+"Side_Standing_Long_Jump": {
+"n": "Lateral em pé longo salto"
+},
+"Side_To_Side_Chins": {
+"n": "Lateral para lateral barras supinadas"
+},
+"Side_Wrist_Pull": {
+"n": "Lateral punho puxada"
+},
+"Side_to_Side_Box_Shuffle": {
+"n": "Lateral para lateral caixa deslocamento"
+},
+"Single-Arm_Cable_Crossover": {
+"n": "Unilateral cruzado acima na polia"
+},
+"Single-Arm_Linear_Jammer": {
+"n": "Unilateral linear jammer"
+},
+"Single-Arm_Push-Up": {
+"n": "Unilateral flexão de braço"
+},
+"Single-Cone_Sprint_Drill": {
+"n": "Unilateral cone tiro exercício"
+},
+"Single-Leg_High_Box_Squat": {
+"n": "Unilateral alto caixa agachamento"
+},
+"Single-Leg_Hop_Progression": {
+"n": "Unilateral saltinho progressão"
+},
+"Single-Leg_Lateral_Hop": {
+"n": "Unilateral saltinho"
+},
+"Single-Leg_Leg_Extension": {
+"n": "Unilateral cadeira extensora"
+},
+"Single-Leg_Stride_Jump": {
+"n": "Unilateral passada salto"
+},
+"Single_Dumbbell_Raise": {
+"n": "Unilateral halter elevação"
+},
+"Single_Leg_Butt_Kick": {
+"n": "Unilateral glúteo chute"
+},
+"Single_Leg_Glute_Bridge": {
+"n": "Unilateral ponte de glúteo"
+},
+"Single_Leg_Push-off": {
+"n": "Unilateral empurrar para fora"
+},
+"Sit-Up": {
+"n": "Abdominal completo"
+},
+"Sit_Squats": {
+"n": "Sentar agachamentos"
+},
+"Skating": {
+"n": "Patinação"
+},
+"Sled_Drag_-_Harness": {
+"n": "Trenó arrasto — arnês"
+},
+"Sled_Overhead_Backward_Walk": {
+"n": "Trenó acima da cabeça para trás caminhada"
+},
+"Sled_Overhead_Triceps_Extension": {
+"n": "Trenó acima da cabeça tríceps extensão"
+},
+"Sled_Push": {
+"n": "Trenó empurrar"
+},
+"Sled_Reverse_Flye": {
+"n": "Trenó inverso crucifixo"
+},
+"Sled_Row": {
+"n": "Trenó remada"
+},
+"Sledgehammer_Swings": {
+"n": "Marreta swings"
+},
+"Smith_Incline_Shoulder_Raise": {
+"n": "Smith inclinado ombro elevação"
+},
+"Smith_Machine_Behind_the_Back_Shrug": {
+"n": "Smith máquina atrás o costas encolhimento"
+},
+"Smith_Machine_Bench_Press": {
+"n": "Supino reto no Smith"
+},
+"Smith_Machine_Bent_Over_Row": {
+"n": "Smith máquina curvado remada"
+},
+"Smith_Machine_Calf_Raise": {
+"n": "Smith máquina elevação de panturrilha"
+},
+"Smith_Machine_Close-Grip_Bench_Press": {
+"n": "Smith máquina pegada fechada supino"
+},
+"Smith_Machine_Decline_Press": {
+"n": "Smith máquina declinado press"
+},
+"Smith_Machine_Hang_Power_Clean": {
+"n": "Smith máquina suspenso potência clean"
+},
+"Smith_Machine_Hip_Raise": {
+"n": "Smith máquina quadril elevação"
+},
+"Smith_Machine_Incline_Bench_Press": {
+"n": "Smith máquina inclinado supino"
+},
+"Smith_Machine_Leg_Press": {
+"n": "Smith máquina leg press"
+},
+"Smith_Machine_One-Arm_Upright_Row": {
+"n": "Smith máquina unilateral remada alta"
+},
+"Smith_Machine_Overhead_Shoulder_Press": {
+"n": "Smith máquina acima da cabeça desenvolvimento"
+},
+"Smith_Machine_Pistol_Squat": {
+"n": "Smith máquina pistol agachamento"
+},
+"Smith_Machine_Reverse_Calf_Raises": {
+"n": "Panturrilha reversa no Smith"
+},
+"Smith_Machine_Squat": {
+"n": "Agachamento no Smith"
+},
+"Smith_Machine_Stiff-Legged_Deadlift": {
+"n": "Smith máquina stiff de perna levantamento terra"
+},
+"Smith_Machine_Upright_Row": {
+"n": "Smith máquina remada alta"
+},
+"Smith_Single-Leg_Split_Squat": {
+"n": "Smith unilateral dividido agachamento"
+},
+"Snatch": {
+"n": "Arranco (snatch)"
+},
+"Snatch_Balance": {
+"n": "Arranco equilíbrio"
+},
+"Snatch_Deadlift": {
+"n": "Arranco levantamento terra"
+},
+"Snatch_Pull": {
+"n": "Arranco puxada"
+},
+"Snatch_Shrug": {
+"n": "Arranco encolhimento"
+},
+"Snatch_from_Blocks": {
+"n": "Arranco de blocos"
+},
+"Speed_Band_Overhead_Triceps": {
+"n": "Velocidade elástico acima da cabeça tríceps"
+},
+"Speed_Box_Squat": {
+"n": "Velocidade caixa agachamento"
+},
+"Speed_Squats": {
+"n": "Velocidade agachamentos"
+},
+"Spell_Caster": {
+"n": "Spell caster (rotação com halter)"
+},
+"Spider_Crawl": {
+"n": "Spider engatinhar"
+},
+"Spider_Curl": {
+"n": "Rosca spider"
+},
+"Spinal_Stretch": {
+"n": "Espinhal alongamento"
+},
+"Split_Clean": {
+"n": "Dividido clean"
+},
+"Split_Jerk": {
+"n": "Dividido jerk"
+},
+"Split_Jump": {
+"n": "Dividido salto"
+},
+"Split_Snatch": {
+"n": "Dividido arranco"
+},
+"Split_Squat_with_Dumbbells": {
+"n": "Dividido agachamento com halteres"
+},
+"Split_Squats": {
+"n": "Dividido agachamentos"
+},
+"Squat_Jerk": {
+"n": "Agachamento jerk"
+},
+"Squat_with_Bands": {
+"n": "Agachamento com elásticos"
+},
+"Squat_with_Chains": {
+"n": "Agachamento com correntes"
+},
+"Squat_with_Plate_Movers": {
+"n": "Agachamento deslizando anilhas"
+},
+"Squats_-_With_Bands": {
+"n": "Agachamentos — com elásticos"
+},
+"Stairmaster": {
+"n": "Escada ergométrica (stairmaster)"
+},
+"Standing_Alternating_Dumbbell_Press": {
+"n": "Em pé alternado halter press"
+},
+"Standing_Barbell_Calf_Raise": {
+"n": "Em pé barra elevação de panturrilha"
+},
+"Standing_Barbell_Press_Behind_Neck": {
+"n": "Em pé barra press atrás pescoço"
+},
+"Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension": {
+"n": "Em pé curvado unilateral halter tríceps extensão"
+},
+"Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": {
+"n": "Em pé curvado com os com os dois braços halter tríceps extensão"
+},
+"Standing_Biceps_Cable_Curl": {
+"n": "Em pé bíceps polia rosca"
+},
+"Standing_Biceps_Stretch": {
+"n": "Em pé bíceps alongamento"
+},
+"Standing_Bradford_Press": {
+"n": "Em pé Bradford press"
+},
+"Standing_Cable_Chest_Press": {
+"n": "Em pé polia supino na máquina"
+},
+"Standing_Cable_Lift": {
+"n": "Em pé polia levantamento"
+},
+"Standing_Cable_Wood_Chop": {
+"n": "Em pé polia madeira lenhador"
+},
+"Standing_Calf_Raises": {
+"n": "Panturrilha em pé"
+},
+"Standing_Concentration_Curl": {
+"n": "Em pé rosca concentrada"
+},
+"Standing_Dumbbell_Calf_Raise": {
+"n": "Em pé halter elevação de panturrilha"
+},
+"Standing_Dumbbell_Press": {
+"n": "Em pé halter press"
+},
+"Standing_Dumbbell_Reverse_Curl": {
+"n": "Em pé halter inverso rosca"
+},
+"Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head": {
+"n": "Elevação frontal com halteres acima da cabeça em pé"
+},
+"Standing_Dumbbell_Triceps_Extension": {
+"n": "Em pé halter tríceps extensão"
+},
+"Standing_Dumbbell_Upright_Row": {
+"n": "Em pé halter remada alta"
+},
+"Standing_Elevated_Quad_Stretch": {
+"n": "Em pé elevado quadríceps alongamento"
+},
+"Standing_Front_Barbell_Raise_Over_Head": {
+"n": "Em pé frontal barra elevação acima cabeça"
+},
+"Standing_Gastrocnemius_Calf_Stretch": {
+"n": "Em pé gastrocnêmio panturrilha alongamento"
+},
+"Standing_Hamstring_and_Calf_Stretch": {
+"n": "Em pé posterior de coxa e panturrilha alongamento"
+},
+"Standing_Hip_Circles": {
+"n": "Em pé quadril círculos"
+},
+"Standing_Hip_Flexors": {
+"n": "Em pé quadril flexores"
+},
+"Standing_Inner-Biceps_Curl": {
+"n": "Em pé interno bíceps rosca"
+},
+"Standing_Lateral_Stretch": {
+"n": "Em pé lateral alongamento"
+},
+"Standing_Leg_Curl": {
+"n": "Em pé flexora"
+},
+"Standing_Long_Jump": {
+"n": "Em pé longo salto"
+},
+"Standing_Low-Pulley_Deltoid_Raise": {
+"n": "Em pé baixo polia deltoide elevação"
+},
+"Standing_Low-Pulley_One-Arm_Triceps_Extension": {
+"n": "Extensão de tríceps unilateral na polia baixa em pé"
+},
+"Standing_Military_Press": {
+"n": "Em pé desenvolvimento militar"
+},
+"Standing_Olympic_Plate_Hand_Squeeze": {
+"n": "Em pé olímpico anilha mão aperto"
+},
+"Standing_One-Arm_Cable_Curl": {
+"n": "Em pé unilateral polia rosca"
+},
+"Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench": {
+"n": "Em pé unilateral halter rosca acima inclinado banco"
+},
+"Standing_One-Arm_Dumbbell_Triceps_Extension": {
+"n": "Em pé unilateral halter tríceps extensão"
+},
+"Standing_Overhead_Barbell_Triceps_Extension": {
+"n": "Em pé acima da cabeça barra tríceps extensão"
+},
+"Standing_Palm-In_One-Arm_Dumbbell_Press": {
+"n": "Em pé palma em unilateral halter press"
+},
+"Standing_Palms-In_Dumbbell_Press": {
+"n": "Em pé palmas em halter press"
+},
+"Standing_Palms-Up_Barbell_Behind_The_Back_Wrist_Curl": {
+"n": "Em pé palmas para cima barra atrás o costas rosca de punho"
+},
+"Standing_Pelvic_Tilt": {
+"n": "Em pé inclinação pélvica"
+},
+"Standing_Rope_Crunch": {
+"n": "Em pé corda crunch"
+},
+"Standing_Soleus_And_Achilles_Stretch": {
+"n": "Em pé sóleo e Aquiles alongamento"
+},
+"Standing_Toe_Touches": {
+"n": "Em pé dedo do pé toques"
+},
+"Standing_Towel_Triceps_Extension": {
+"n": "Em pé toalha tríceps extensão"
+},
+"Standing_Two-Arm_Overhead_Throw": {
+"n": "Em pé com os com os dois braços acima da cabeça arremesso"
+},
+"Star_Jump": {
+"n": "Estrela salto"
+},
+"Step-up_with_Knee_Raise": {
+"n": "Subida no banco com joelho elevação"
+},
+"Step_Mill": {
+"n": "Passo moinho"
+},
+"Stiff-Legged_Barbell_Deadlift": {
+"n": "Stiff com barra"
+},
+"Stiff-Legged_Dumbbell_Deadlift": {
+"n": "Stiff de perna halter levantamento terra"
+},
+"Stiff_Leg_Barbell_Good_Morning": {
+"n": "Stiff perna barra bom manhã"
+},
+"Stomach_Vacuum": {
+"n": "Estômago vácuo"
+},
+"Straight-Arm_Dumbbell_Pullover": {
+"n": "Reto braço halter pullover"
+},
+"Straight-Arm_Pulldown": {
+"n": "Reto braço puxada"
+},
+"Straight_Bar_Bench_Mid_Rows": {
+"n": "Reto barra banco meio remadas"
+},
+"Straight_Raises_on_Incline_Bench": {
+"n": "Reto elevações sobre inclinado banco"
+},
+"Stride_Jump_Crossover": {
+"n": "Passada salto cruzado acima"
+},
+"Sumo_Deadlift": {
+"n": "Levantamento terra sumô"
+},
+"Sumo_Deadlift_with_Bands": {
+"n": "Sumô levantamento terra com elásticos"
+},
+"Sumo_Deadlift_with_Chains": {
+"n": "Sumô levantamento terra com correntes"
+},
+"Superman": {
+"n": "Superman"
+},
+"Supine_Chest_Throw": {
+"n": "Supino peito arremesso"
+},
+"Supine_One-Arm_Overhead_Throw": {
+"n": "Supino unilateral acima da cabeça arremesso"
+},
+"Supine_Two-Arm_Overhead_Throw": {
+"n": "Supino com os com os dois braços acima da cabeça arremesso"
+},
+"Suspended_Fallout": {
+"n": "Suspenso queda"
+},
+"Suspended_Push-Up": {
+"n": "Suspenso flexão de braço"
+},
+"Suspended_Reverse_Crunch": {
+"n": "Suspenso inverso crunch"
+},
+"Suspended_Row": {
+"n": "Suspenso remada"
+},
+"Suspended_Split_Squat": {
+"n": "Suspenso dividido agachamento"
+},
+"Svend_Press": {
+"n": "Svend press"
+},
+"Swimming_Backstroke": {
+"n": "Natação, nado costas"
+},
+"Swimming_Breaststroke": {
+"n": "Natação, nado peito"
+},
+"Swimming_Butterfly": {
+"n": "Natação, borboleta"
+},
+"Swimming_Freestyle": {
+"n": "Natação, nado livre"
+},
+"T-Bar_Row_with_Handle": {
+"n": "Cavalinho remada com alça"
+},
+"Tate_Press": {
+"n": "Tate press"
+},
+"The_Straddle": {
+"n": "O afastado"
+},
+"Thigh_Abductor": {
+"n": "Cadeira abdutora"
+},
+"Thigh_Adductor": {
+"n": "Cadeira adutora"
+},
+"Tire_Flip": {
+"n": "Pneu virada"
+},
+"Toe_Touchers": {
+"n": "Dedo do pé toques"
+},
+"Torso_Rotation": {
+"n": "Tronco rotação"
+},
+"Trail_Running_Walking": {
+"n": "Trilha corrida/caminhando"
+},
+"Trap_Bar_Deadlift": {
+"n": "Levantamento terra com barra trap"
+},
+"Tricep_Dumbbell_Kickback": {
+"n": "Tríceps halter coice"
+},
+"Tricep_Side_Stretch": {
+"n": "Tríceps lateral alongamento"
+},
+"Triceps_Overhead_Extension_with_Rope": {
+"n": "Tríceps acima da cabeça extensão com corda"
+},
+"Triceps_Pushdown": {
+"n": "Tríceps na polia"
+},
+"Triceps_Pushdown_-_Rope_Attachment": {
+"n": "Tríceps corda na polia"
+},
+"Triceps_Pushdown_-_V-Bar_Attachment": {
+"n": "Tríceps na polia com barra V"
+},
+"Triceps_Stretch": {
+"n": "Tríceps alongamento"
+},
+"Tuck_Crunch": {
+"n": "Grupado crunch"
+},
+"Two-Arm_Dumbbell_Preacher_Curl": {
+"n": "Com os com os dois braços halter rosca cott"
+},
+"Two-Arm_Kettlebell_Clean": {
+"n": "Com os com os dois braços kettlebell clean"
+},
+"Two-Arm_Kettlebell_Jerk": {
+"n": "Com os com os dois braços kettlebell jerk"
+},
+"Two-Arm_Kettlebell_Military_Press": {
+"n": "Com os com os dois braços kettlebell desenvolvimento militar"
+},
+"Two-Arm_Kettlebell_Row": {
+"n": "Com os com os dois braços kettlebell remada"
+},
+"Underhand_Cable_Pulldowns": {
+"n": "Supinada polia puxadas"
+},
+"Upper_Back-Leg_Grab": {
+"n": "Superior costas perna pegada"
+},
+"Upper_Back_Stretch": {
+"n": "Superior costas alongamento"
+},
+"Upright_Barbell_Row": {
+"n": "Vertical barra remada"
+},
+"Upright_Cable_Row": {
+"n": "Vertical polia remada"
+},
+"Upright_Row_-_With_Bands": {
+"n": "Remada alta — com elásticos"
+},
+"Upward_Stretch": {
+"n": "Para cima alongamento"
+},
+"V-Bar_Pulldown": {
+"n": "V barra puxada"
+},
+"V-Bar_Pullup": {
+"n": "V barra barra fixa"
+},
+"Vertical_Swing": {
+"n": "Vertical swing"
+},
+"Walking_Treadmill": {
+"n": "Caminhando, esteira"
+},
+"Weighted_Ball_Hyperextension": {
+"n": "Com carga bola hiperextensão"
+},
+"Weighted_Ball_Side_Bend": {
+"n": "Com carga bola lateral flexão"
+},
+"Weighted_Bench_Dip": {
+"n": "Com carga banco paralela"
+},
+"Weighted_Crunches": {
+"n": "Com carga crunches"
+},
+"Weighted_Jump_Squat": {
+"n": "Com carga salto agachamento"
+},
+"Weighted_Pull_Ups": {
+"n": "Com carga puxada subidas"
+},
+"Weighted_Sissy_Squat": {
+"n": "Com carga sissy agachamento"
+},
+"Weighted_Sit-Ups_-_With_Bands": {
+"n": "Com carga sentar subidas — com elásticos"
+},
+"Weighted_Squat": {
+"n": "Com carga agachamento"
+},
+"Wide-Grip_Barbell_Bench_Press": {
+"n": "Pegada aberta barra supino"
+},
+"Wide-Grip_Decline_Barbell_Bench_Press": {
+"n": "Pegada aberta declinado barra supino"
+},
+"Wide-Grip_Decline_Barbell_Pullover": {
+"n": "Pegada aberta declinado barra pullover"
+},
+"Wide-Grip_Lat_Pulldown": {
+"n": "Puxada alta aberta"
+},
+"Wide-Grip_Pulldown_Behind_The_Neck": {
+"n": "Pegada aberta puxada atrás o pescoço"
+},
+"Wide-Grip_Rear_Pull-Up": {
+"n": "Pegada aberta posterior barra fixa"
+},
+"Wide-Grip_Standing_Barbell_Curl": {
+"n": "Pegada aberta em pé barra rosca"
+},
+"Wide_Stance_Barbell_Squat": {
+"n": "Aberto base barra agachamento"
+},
+"Wide_Stance_Stiff_Legs": {
+"n": "Aberto base stiff pernas"
+},
+"Wind_Sprints": {
+"n": "Vento tiros"
+},
+"Windmills": {
+"n": "Moinhos de vento"
+},
+"Worlds_Greatest_Stretch": {
+"n": "O maior do mundo alongamento"
+},
+"Wrist_Circles": {
+"n": "Punho círculos"
+},
+"Wrist_Roller": {
+"n": "Punho rolo"
+},
+"Wrist_Rotations_with_Straight_Bar": {
+"n": "Punho rotações com reto barra"
+},
+"Yoke_Walk": {
+"n": "Yoke caminhada"
+},
+"Zercher_Squats": {
+"n": "Zercher agachamentos"
+},
+"Zottman_Curl": {
+"n": "Zottman rosca"
+},
+"Zottman_Preacher_Curl": {
+"n": "Zottman rosca cott"
+}
+}
