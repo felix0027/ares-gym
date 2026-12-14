@@ -113,7 +113,7 @@ function renderHeat() {
   for (let w = 0; w < 12; w++) for (let d = 0; d < 7; d++) {
     const dt = addDays(mon, w * 7 + d), k = keyOf(dt), x = dm[k], fut = dt > now;
     let l = 0; if (x) { const r = x.vol / maxVol; l = x.vol === 0 ? 1 : r < .34 ? 1 : r < .67 ? 2 : 3 }
-    cells += `<button class="hc l${l}${fut ? ' fut' : ''}${k === tk ? ' today' : ''}${k === heatSel ? ' sel' : ''}" ${fut ? 'disabled' : `data-act="heatDay" data-k="${k}"`} aria-label="${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}${x ? ', treinou' : ''}"></button>`;
+    cells += `<button class="hc l${l}${fut ? ' fut' : ''}${k === tk ? ' today' : ''}${k === heatSel ? ' sel' : ''}" ${fut ? 'disabled' : `data-act="heatDay" data-k="${esc(k)}"`} aria-label="${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}${x ? ', treinou' : ''}"></button>`;
   }
   const wd = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], todayIdx = (now.getDay() + 6) % 7;
   let info = '<div class="heat-info muted">Toque em um dia para ver o treino</div>';
@@ -180,7 +180,7 @@ function renderBody() {
   // medidas
   const ms = measures(), last = ms[ms.length - 1], prev = ms[ms.length - 2];
   const rows = last ? MEAS.filter(([k]) => last[k]).map(([k, l, u]) => { const d = prev && prev[k] ? last[k] - prev[k] : null; return `<div class="mcell"><span>${l}</span><b>${fmt(last[k])} ${u}</b>${d !== null && d !== 0 ? `<em class="${(k === 'waist' || k === 'fat') === (d < 0) ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}</em>` : ''}</div>` }).join('') : '';
-  $('measBody').innerHTML = (self ? `<div class="mgrid">${MEAS.map(([k, l, u]) => `<div class="field"><label>${l.toUpperCase()} (${u.toUpperCase()})</label><input id="m_${k}" type="number" inputmode="decimal" min="0" step=".1" placeholder="${last && last[k] ? fmt(last[k]) : '—'}"></div>`).join('')}</div><button class="btn secondary block" data-act="saveMeasures">Salvar medidas</button>` : '') +
+  $('measBody').innerHTML = (self ? `<div class="mgrid">${MEAS.map(([k, l, u]) => `<div class="field"><label>${l.toUpperCase()} (${u.toUpperCase()})</label><input id="m_${k}" type="number" inputmode="decimal" min="0" step=".1" placeholder="${esc(last && last[k] ? fmt(last[k]) : '—')}"></div>`).join('')}</div><button class="btn secondary block" data-act="saveMeasures">Salvar medidas</button>` : '') +
     (rows ? `<div class="mlast"><div class="eyebrow">ÚLTIMO REGISTRO · ${dayLabel(last.date)}</div><div class="mcells">${rows}</div>${self ? '<button class="linkundo" data-act="undoMeasure">Desfazer último</button>' : ''}</div>` : (self ? '' : '<div class="empty">Nenhuma medida registrada.</div>'));
   $('measAcc').classList.toggle('open', measOpen);
 }
@@ -204,7 +204,7 @@ export function renderProgress() {
   const self = subj().self; $('pEyebrow').textContent = self ? 'Dados reais, evolução real' : 'Acompanhamento do aluno';
   const w = windows(), ss = subj().sessions;
   const list = ss.filter(s => inWin(s, w.start, w.end)), prev = w.pStart ? ss.filter(s => inWin(s, w.pStart, w.pEnd)) : null;
-  $('rangeBar').innerHTML = RANGES.map(([k, l]) => `<button class="${k === range ? 'on' : ''}" data-act="progRange" data-r="${k}">${l}</button>`).join('');
+  $('rangeBar').innerHTML = RANGES.map(([k, l]) => `<button class="${k === range ? 'on' : ''}" data-act="progRange" data-r="${esc(k)}">${l}</button>`).join('');
   const first = ss.length ? parseKey(ss[0].day) : new Date();
   $('pDates').textContent = range === 'all' ? shortDate(first) + ' – ' + shortDate(new Date()) : shortDate(parseKey(w.start)) + ' – ' + shortDate(new Date());
   renderStats(list, prev, w); renderHeat(); renderMuscles(list); renderStrength(); renderBody(); renderHistory(); if (C.onRender) C.onRender();

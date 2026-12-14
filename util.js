@@ -1,6 +1,9 @@
 // ARES GYM — utilitários, ícones e biblioteca de exercícios
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// IDs vindos de JSONB (fichas, refeições, modelos...) nunca são confiáveis:
+// só letras, números, ponto, hífen, underline e dois-pontos sobrevivem.
+export const safeId = s => String(s ?? '').replace(/[^A-Za-z0-9._:-]/g, '').slice(0, 80);
 export const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : 0 };
 export const fmt = (n, d = 1) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d });
 export const pad = n => String(n).padStart(2, '0');
@@ -101,8 +104,8 @@ export function toGroups(q) {
 }
 
 /* ---------- biblioteca de exercícios (Free Exercise DB) ---------- */
-export const DB_URL = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
-export const IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+export const DB_URL = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/1970b4a8326c2e2f65d289aca7f9b7420fddf48e/dist/exercises.json';
+export const IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/1970b4a8326c2e2f65d289aca7f9b7420fddf48e/exercises/';
 // X.tr = tradução opcional (exercicios-pt.json): { "<id>": { n: "nome em PT", i: ["passo 1", ...] } }
 export const X = { DB: [], MAP: {}, state: 'idle', tr: {} };
 const wset = s => new Set(normalize(s).split(' ').filter(Boolean).map(stem));

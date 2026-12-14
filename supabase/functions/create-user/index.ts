@@ -158,8 +158,8 @@ async function handle(req: Request): Promise<Response> {
   if (email.endsWith("@aresgym.app") && email !== `${username}@aresgym.app`) {
     return error("E-mail falso não bate com o usuário informado.", 400);
   }
-  if (password.length < 6) {
-    return error("A senha provisória precisa ter pelo menos 6 caracteres.", 400);
+  if (password.length < 8) {
+    return error("A senha provisória precisa ter pelo menos 8 caracteres.", 400);
   }
   if (role !== "professor" && role !== "aluno" && role !== "solo") {
     return error('Papel inválido: use "professor", "aluno" ou "solo".', 400);

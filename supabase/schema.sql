@@ -48,8 +48,11 @@ create table if not exists public.invites (
   professor_id   uuid references public.profiles (id) on delete cascade,
   professor_name text,
   active         boolean not null default true,
+  max_uses       int not null default 1 check (max_uses >= 1),
+  uses           int not null default 0 check (uses >= 0),
+  used_at        timestamptz,
   created_at     timestamptz not null default now(),
-  expires_at     timestamptz default (now() + make_interval(days => 30))
+  expires_at     timestamptz default (now() + make_interval(days => 7))
 );
 
 create table if not exists public.plans (
@@ -260,9 +263,48 @@ as $$
   where i.code = trim(p_code)
     and i.active = true
     and i.expires_at > now()
+    and i.uses < i.max_uses
     and p.role = 'professor'
     and p.active = true
 $$;
+
+-- Consome o convite no cadastro do aluno (uso único, com lock da linha
+-- para dois cadastros simultâneos não usarem o mesmo link).
+create or replace function public.consume_invite()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  inv record;
+begin
+  if new.role <> 'aluno' or new.invite_code is null then
+    return new;
+  end if;
+  select * into inv from public.invites
+   where code = trim(new.invite_code) for update;
+  if not found
+     or inv.active <> true
+     or inv.expires_at <= now()
+     or inv.uses >= inv.max_uses
+     or inv.professor_id is distinct from new.professor_id then
+    raise exception 'Convite inválido, expirado ou já utilizado.';
+  end if;
+  update public.invites
+     set uses = uses + 1, used_at = now(),
+         active = (uses + 1 < max_uses)
+   where code = inv.code;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_consume_invite on public.profiles;
+create trigger profiles_consume_invite
+  before insert on public.profiles
+  for each row execute function public.consume_invite();
+
+revoke execute on function public.consume_invite() from public, anon, authenticated;
 
 -- RPC pública: o cadastro solo está liberado?
 drop function if exists public.get_solo_signup() cascade;
