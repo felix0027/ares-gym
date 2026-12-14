@@ -47,9 +47,13 @@ const templatePlan = () => ({ days: Object.entries(TEMPLATE).map(([name, l]) => 
 const freshState = () => ({ v: 3, weights: [], foods: [], foodDate: todayKey(), proteinGoal: 130, proteinLog: {}, recentFoods: [], drafts: {}, settings: { autoRest: true, rest: 90 }, mealsDone: {}, doneDays: {}, measures: [] });
 
 const errMsg = e => {
-  const m = String((e && (e.message || e.error_description || e.msg)) || '').toLowerCase();
+  const raw = String((e && (e.message || e.error_description || e.msg || e.error)) || '').trim();
+  const m = raw.toLowerCase();
   if (m.includes('invalid login credentials') || m.includes('invalid credentials')) return 'Login ou senha incorretos.';
-  if (m.includes('already registered') || m.includes('already exists') || m.includes('duplicate')) return 'Esse login já está em uso.';
+  if (m.includes('already registered') || m.includes('already exists') || m.includes('duplicate') || m.includes('já cadastrado') || m.includes('ja cadastrado') || m.includes('já está em uso') || m.includes('duplicad')) return 'E-mail ou usuário já cadastrado.';
+  // mensagens em português vindas da Edge Function create-user já são
+  // pensadas para o usuário: mostra como vieram, em vez do genérico
+  if (/[áàâãéêíóôõúç]/i.test(raw) && raw.length <= 140) return raw;
   if (m.includes('password') && (m.includes('6') || m.includes('short') || m.includes('weak'))) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (m.includes('email not confirmed')) return 'E-mail ainda não confirmado. Fale com o administrador.';
   if (m.includes('rate limit') || m.includes('too many')) return 'Muitas tentativas. Aguarde alguns minutos.';
@@ -59,6 +63,9 @@ const errMsg = e => {
 };
 const toEmail = s => { s = String(s || '').trim().toLowerCase(); return s.includes('@') ? s : s.replace(/\s+/g, '') + FAKE };
 const loginOf = e => String(e || '').endsWith(FAKE) ? e.slice(0, -FAKE.length) : e;
+// username que a Edge Function exige: parte antes do @ do e-mail
+// (no login só com usuário, é o próprio usuário), só com caracteres válidos
+const usernameOf = email => String(email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '.').replace(/^\.+|\.+$/g, '') || 'usuario';
 const validLogin = s => { s = String(s || '').trim().toLowerCase(); return s.includes('@') ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) : /^[a-z0-9._-]{3,}$/.test(s) };
 
 /* ============ telas ============ */
@@ -141,7 +148,7 @@ const FORM = {
     b.disabled = true; err.textContent = '';
     try {
       const email = toEmail(login);
-      const prof = await createAuthUser({ name, email, password: pw, role });
+      const prof = await createAuthUser({ name, email, username: usernameOf(email), password: pw, role });
       const id = prof.uid;
       if (role === 'aluno' && $('cuTpl') && $('cuTpl').checked) await upsertRow('plans', { user_id: id, days: clean(templatePlan()).days });
       usersCache.push({ uid: id, ...prof }); closeSheet(); go(page); toast(ROLE[role] + ' criado!');
@@ -153,10 +160,17 @@ const FORM = {
 // para o professor/admin não ser desconectado
 async function createAuthUser(body) {
   const { data, error } = await sb.functions.invoke('create-user', { body });
-  if (error) {
-    let msg = '';
-    try { msg = (await error.context.json()).error || '' } catch { }
-    throw new Error(msg || error.message || 'Não foi possível criar a conta.');
+  if (error || (data && data.error)) {
+    // a Edge Function responde { error: '...' } em português; o supabase-js
+    // embrulha isso em error.context (Response) — extrai daí, com clone
+    // porque o corpo pode já ter sido lido
+    let msg = (data && data.error) || '';
+    const ctx = error && error.context;
+    if (!msg && ctx) {
+      try { msg = (await ctx.clone().json()).error || '' } catch { }
+      if (!msg) { try { msg = (JSON.parse(await ctx.clone().text()) || {}).error || '' } catch { } }
+    }
+    throw new Error(msg || (error && error.message) || 'Não foi possível criar a conta.');
   }
   if (!data || !data.profile) throw new Error('Não foi possível criar a conta.');
   return data.profile;

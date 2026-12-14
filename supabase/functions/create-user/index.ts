@@ -10,7 +10,8 @@
 // Aluno, solo, usuário desativado ou sem login: 401/403.
 //
 // Corpo esperado (JSON):
-//   { name, email, username, password, role, professorId? }
+//   { name, email, username?, password, role, professorId? }
+//   username: opcional; se ausente, deriva da parte antes do @ do e-mail.
 //   role: "professor" | "aluno"  (admin e solo NÃO são criados por aqui:
 //   o primeiro admin nasce na tela de primeiro acesso e o solo se cadastra
 //   sozinho quando solo_signup está ligado)
@@ -129,10 +130,13 @@ async function handle(req: Request): Promise<Response> {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email =
     typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const username =
-    typeof body.username === "string"
+  // Username ausente (front antigo): deriva da parte antes do @ do e-mail,
+  // que no login só com usuário é o próprio usuário.
+  const username = (
+    typeof body.username === "string" && body.username.trim()
       ? body.username.trim().toLowerCase()
-      : "";
+      : email.split("@")[0].replace(/[^a-z0-9._-]/g, ".").replace(/^\.+|\.+$/g, "")
+  );
   const password = typeof body.password === "string" ? body.password : "";
   const role = typeof body.role === "string" ? body.role.trim() : "";
   const professorIdRaw =
