@@ -1,20 +1,23 @@
 // ARES GYM — Edge Function create-user
 // ----------------------------------------------------------------------------
-// Cria professor/aluno pelo servidor, porque criar usuário de outro usuário
-// exige a chave service_role — e ela NUNCA pode ir para o front.
+// Cria professor/aluno/aluno solo pelo servidor, porque criar usuário de
+// outro usuário exige a chave service_role — e ela NUNCA pode ir para o front.
 //
 // Quem pode chamar (validado aqui dentro, não confia no front):
-//   - admin ativo     -> cria professor, ou aluno (professorId opcional);
+//   - admin ativo     -> cria professor, aluno (professorId opcional) ou
+//                        aluno solo (sem professor; professor_id forçado null);
 //   - professor ativo -> cria só aluno, e o aluno fica ligado a ele
 //                        (professor_id é forçado para o id de quem chamou).
 // Aluno, solo, usuário desativado ou sem login: 401/403.
+// O app é pago e o acesso é liberado pelo administrador após contato:
+// não há cadastro solo aberto (solo_signup permanece desligado).
 //
 // Corpo esperado (JSON):
 //   { name, email, username?, password, role, professorId? }
 //   username: opcional; se ausente, deriva da parte antes do @ do e-mail.
-//   role: "professor" | "aluno"  (admin e solo NÃO são criados por aqui:
-//   o primeiro admin nasce na tela de primeiro acesso e o solo se cadastra
-//   sozinho quando solo_signup está ligado)
+//   role: "professor" | "aluno" | "solo"  (admin NÃO é criado por aqui:
+//   o primeiro admin nasce na tela de primeiro acesso. Solo só o admin
+//   cria, e professor_id é sempre null para solo)
 //   email: e-mail real ou o falso usuario@aresgym.app montado pelo front.
 //
 // Resposta de sucesso (201):
@@ -158,11 +161,14 @@ async function handle(req: Request): Promise<Response> {
   if (password.length < 6) {
     return error("A senha provisória precisa ter pelo menos 6 caracteres.", 400);
   }
-  if (role !== "professor" && role !== "aluno") {
-    return error('Papel inválido: use "professor" ou "aluno".', 400);
+  if (role !== "professor" && role !== "aluno" && role !== "solo") {
+    return error('Papel inválido: use "professor", "aluno" ou "solo".', 400);
   }
   if (caller.role === "professor" && role !== "aluno") {
     return error("Professor só pode criar aluno.", 403);
+  }
+  if (role === "solo" && caller.role !== "admin") {
+    return error("Só o administrador pode criar aluno solo.", 403);
   }
 
   // 4) Decide o professor_id do novo usuário.
@@ -190,7 +196,8 @@ async function handle(req: Request): Promise<Response> {
     }
     // Admin criando aluno sem professorId: professor_id fica null.
   }
-  // role === "professor": professor_id sempre null (professorId é ignorado).
+  // role === "professor" ou "solo": professor_id sempre null
+  // (professorId enviado é ignorado).
 
   // 5) Cria o usuário no Auth já confirmado (e-mail falso não recebe
   //    confirmação, e a senha é provisória, definida por quem cria).

@@ -1,4 +1,4 @@
-const CACHE = 'ares-gym-v9';
+const CACHE = 'ares-gym-v10';
 const MEDIA = 'ares-media-v1';
 const FILES = ['./', './index.html', './style.css', './app.js', './util.js', './extras.js', './features.js', './evolution.js', './data.js', './supabase-config.js', './manifest.json', './icon.svg'];
 const MAX_MEDIA = 600;

@@ -9,7 +9,7 @@ Arquivos envolvidos:
 | Arquivo | Para que serve |
 |---|---|
 | `supabase/schema.sql` | Cria as tabelas e as regras de segurança (RLS) no banco |
-| `supabase/functions/create-user/index.ts` | Função no servidor que cria professor/aluno |
+| `supabase/functions/create-user/index.ts` | Função no servidor que cria professor, aluno e aluno solo |
 | `supabase-config.js` | Onde você cola a URL do projeto e a chave pública |
 
 > ⚠️ **Regra de ouro:** a chave **`service_role`** (ou “secret key”) é a chave
@@ -52,8 +52,9 @@ tabelas. Só não rode pedaços soltos dele sem saber o que são.
 
 O que ele cria, em resumo: perfis (`profiles`) com os papéis **admin,
 professor, aluno e solo**, treinos, dietas, sessões, atividades, mensagens,
-convites de 30 dias e a configuração `solo_signup` (cadastro solo, que começa
-**desligado**). Todas as tabelas têm RLS ligada: aluno só vê o dele,
+convites de 30 dias e a configuração `solo_signup` (cadastro solo aberto,
+que fica **desligado**: o app é pago e o acesso é liberado pelo administrador
+após contato). Todas as tabelas têm RLS ligada: aluno só vê o dele,
 professor só vê os alunos dele, e assim por diante.
 
 ## 3. Ajustar o login (Authentication)
@@ -129,9 +130,16 @@ real) voltar para o app:
 
 ## 5. Publicar a Edge Function `create-user`
 
-Quando o admin cria um professor, ou o professor cria um aluno com senha
-provisória, quem cria a conta de verdade é essa função rodando no servidor
-do Supabase. Sem ela, essas telas dão erro.
+Quando o admin cria um professor ou um aluno solo, ou o professor cria um
+aluno com senha provisória, quem cria a conta de verdade é essa função
+rodando no servidor do Supabase. Sem ela, essas telas dão erro.
+
+> **Atualização (aluno solo pelo admin):** se a função já estava publicada
+> antes desta mudança, é preciso **republicar** o `index.ts` atualizado
+> (mesmo passo abaixo: colar o conteúdo novo na função `create-user` e
+> Deploy). Sem republicar, criar aluno solo pelo painel admin dá erro de
+> papel inválido. Professor criando aluno e admin criando professor
+> continuam funcionando com a versão antiga.
 
 ### Jeito fácil: pelo painel (Dashboard)
 
@@ -201,18 +209,24 @@ admin sozinho depois.
    `COLE_AQUI_O_USUARIO@aresgym.app` — o mesmo que você usou ao criar o
    usuário no passo 1 desta alternativa.
 
-### Ligar/desligar o cadastro solo
+### Aluno solo: sem cadastro aberto
 
-O cadastro de usuário **solo** (quem treina por conta própria, sem professor)
-começa desligado. Para ligar, pelo painel do app (se a tela do admin tiver
-essa opção) ou pelo SQL Editor:
+O ARES GYM é um app pago: interessados entram em contato (WhatsApp/Instagram
+na página de apresentação) para verificar valores, e o **administrador cria
+a conta** — de professor ou de aluno solo (quem treina por conta própria,
+sem personal) — depois de liberar o acesso. Não há cadastro aberto e não
+há interruptor de “cadastro livre” no app.
+
+A configuração `solo_signup` no banco fica **desligada** (`false`). Não
+ligue: ela só existe por compatibilidade com o schema. Para garantir que
+está desligada, no SQL Editor:
 
 ```sql
-update public.app_config set solo_signup = true where id = 1;
+update public.app_config set solo_signup = false where id = 1;
 ```
 
-Para desligar, o mesmo comando com `false`. Quem já se cadastrou continua
-entrando normalmente; o interruptor só controla **cadastro novo**.
+Quem já tem conta solo continua entrando normalmente; o que não existe é
+cadastro novo por conta própria.
 
 ## 7. Testar por papel
 
@@ -235,10 +249,11 @@ do navegador para testar “outra pessoa” sem sair da sua conta.
 - [ ] **Desativar aluno:** professor desativa um aluno de teste
       (`active = false`); esse aluno não consegue mais usar o app. Reative e
       confira que volta.
-- [ ] **Solo:** ligue o `solo_signup` (passo 6), cadastre um solo numa
-      janela anônima, monte o próprio treino. Depois desligue o
-      `solo_signup` e confira que cadastro solo novo é recusado (quem já
-      existe continua entrando).
+- [ ] **Solo:** como admin, em **Alunos → + Novo aluno solo**, crie um solo
+      de teste (exige a Edge Function republicada, passo 5). Entre como ele
+      numa janela anônima e monte o próprio treino/dieta. Confira também
+      que não existe opção de cadastro aberto na landing/login e que o
+      painel admin separa **Com personal** e **Solo**.
 - [ ] **Um não vê o outro:** com dois alunos de teste, confira que nenhum
       dos dois vê treino, dieta ou mensagens do outro.
 - [ ] **Esqueci minha senha:** funciona para quem cadastrou **e-mail real**
@@ -258,11 +273,11 @@ do navegador para testar “outra pessoa” sem sair da sua conta.
 | `Invalid API key` | Chave errada ou de outro projeto | Copie de novo em Project Settings → API, do projeto certo |
 | Cadastro “funciona”, mas login diz e-mail não confirmado | **Confirm email** ficou ligado, ou usuário criado antes de desligar | Desligue (passo 3.1). Usuário já criado assim: apague em Authentication → Users e cadastre de novo, ou confirme manualmente na lista de usuários |
 | Tela de primeiro acesso não aparece | Já existe um admin no banco | Entre com o admin existente. Se perdeu a senha dele e ele tem e-mail real, use “esqueci minha senha”; senão, veja a alternativa por SQL do passo 6 com outro usuário |
-| Criar professor/aluno dá erro 404 ou “function not found” | Edge Function não publicada ou com nome diferente | Publique com o nome exato `create-user` (passo 5) |
-| Criar professor/aluno dá 401/403 | Sessão expirada, ou quem está logado não é admin/professor ativo | Saia e entre de novo com admin/professor; confira se a conta não está desativada |
+| Criar professor/aluno/solo dá erro 404 ou “function not found” | Edge Function não publicada ou com nome diferente | Publique com o nome exato `create-user` (passo 5) |
+| Criar professor/aluno/solo dá 401/403 | Sessão expirada, ou quem está logado não é admin/professor ativo | Saia e entre de novo com admin/professor; confira se a conta não está desativada |
 | Criar usuário dá 409 / “já cadastrado” | E-mail ou usuário já existe | Use outro usuário/e-mail; confira em Authentication → Users se não sobrou um usuário de teste |
 | Convite recusado | Código errado, convite desativado ou vencido (30 dias), ou professor desativado | Gere um convite novo pelo professor e use o link completo, sem cortar o `?convite=...` |
-| Cadastro solo recusado | `solo_signup` desligado | Ligue no passo 6, se for a intenção |
+| Criar aluno solo dá erro de papel inválido | Edge Function `create-user` ainda na versão antiga | Republique o `index.ts` atualizado (passo 5) e tente de novo |
 | `new row violates row-level security policy` | A regra do banco barrou a gravação: papel errado, convite inválido, solo desligado ou tentando gravar no nome de outro | Confira o papel de quem está logado e o caso (convite/solo). Não “resolva” desligando a RLS — ela é a proteção dos dados |
 | Link de redefinir senha abre página errada / erro de redirect | Site URL / Redirect URLs não configuradas | Refaça o passo 3.2, incluindo o `/**` no fim da Redirect URL |
 | Mensagem/treino não atualiza sozinho na outra tela | Realtime não pegou a tabela | Rode o `schema.sql` de novo (passo 2) — ele adiciona `plans`, `diets` e `messages` à publicação do Realtime sem apagar nada |

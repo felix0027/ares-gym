@@ -15,26 +15,47 @@ let inviteCode = new URLSearchParams(location.search).get('convite') || '', invi
 const FAKE = '@aresgym.app';
 const S = () => subj.state;
 
-// Chave que identifica "este treino concluído neste dia"
-function dayDoneKey(name) {
-  return todayKey() + ':' + normalize(name || '');
-}
+// Chaves que identificam "esta ficha concluída neste dia".
+// A chave atual usa o id da ficha (duas fichas com o mesmo nome não se
+// bloqueiam); a chave antiga, pelo nome, continua sendo lida por compatibilidade.
+const dayDoneIdKey = day => todayKey() + ':id:' + (day && day.id || '');
+const dayDoneNameKey = name => todayKey() + ':' + normalize(name || '');
 
-// O treino (pela ficha) já foi concluído hoje?
-function isDayDone(name) {
-  const k = dayDoneKey(name);
-  return !!(S().doneDays && S().doneDays[k]);
+// A ficha já foi concluída hoje? Aceita o objeto da ficha ou só o nome.
+function isDayDone(day) {
+  const done = S().doneDays || {};
+  if (day && typeof day === 'object') return !!(done[dayDoneIdKey(day)] || done[dayDoneNameKey(day.name)]);
+  return !!done[dayDoneNameKey(day)];
 }
 
 // Marca a conclusão e persiste no estado (vai para o Supabase
 // via saveState/saveStateNow, que já existem no projeto)
-function markDayDone(name) {
+function markDayDone(day) {
   if (!S().doneDays) S().doneDays = {};
-  S().doneDays[dayDoneKey(name)] = Date.now();
+  S().doneDays[dayDoneIdKey(day)] = Date.now();
   saveStateNow();
 }
 
 const WD = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+const WD_LABEL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+// Treino extra avulso: ficha virtual só da sessão de hoje. O rascunho fica em
+// drafts['extra:YYYY-MM-DD'] (exercícios em .extras) e nada é gravado em plans.
+const EXTRA_PREFIX = 'extra:';
+const extraSelToday = () => EXTRA_PREFIX + todayKey();
+const isExtraSel = (id = sel) => typeof id === 'string' && id.startsWith(EXTRA_PREFIX);
+const defaultExtraName = () => 'Treino extra · ' + WD_LABEL[new Date().getDay()];
+// Remove rascunhos de treino extra de dias passados (não viram ficha fantasma).
+function cleanOldExtraDrafts() {
+  if (!subj || !subj.self) return false;
+  let changed = false;
+  Object.keys(S().drafts || {}).forEach(k => {
+    if (isExtraSel(k) && k !== extraSelToday()) { delete S().drafts[k]; changed = true }
+  });
+  if (isExtraSel() && sel !== extraSelToday()) sel = null;
+  if (changed) saveState();
+  return changed;
+}
 const ROLE = { aluno: 'Aluno', solo: 'Treino próprio', professor: 'Professor', admin: 'Administrador' };
 const selfRole = r => r === 'aluno' || r === 'solo';
 const TEMPLATE = {
@@ -74,7 +95,6 @@ function showLanding(msg = '', focus = false) {
   const notice = $('landingNotice');
   notice.textContent = msg || ''; notice.classList.toggle('hidden', !msg);
   $('landingSetup').classList.toggle('hidden', adminExists !== false);
-  $('landingSolo').classList.toggle('hidden', !soloOn);
   showScreen('landing'); window.scrollTo(0, 0);
   if (focus) $('landing-title').focus({ preventScroll: true });
 }
@@ -94,12 +114,12 @@ function renderAuth(mode = 'login', msg = '', ok = '') {
     <form class="stack" data-form="login"><div class="field"><label>E-MAIL OU USUÁRIO</label><input id="aLogin" class="wide-input" autocomplete="username" autocapitalize="none" autocorrect="off" required></div>
     <div class="field"><label>SENHA</label><input id="aPass" class="wide-input" type="password" autocomplete="current-password" required></div>
     <div class="auth-err" id="aErr">${esc(msg)}</div>${ok ? `<div class="auth-ok">${esc(ok)}</div>` : ''}<button class="btn block" id="aBtn">Entrar</button></form>
-    <button class="linkbtn" data-act="landing">← Conhecer o ARES GYM</button><button class="linkbtn" data-act="authMode" data-m="forgot">Esqueci minha senha</button>${adminExists === false ? '<button class="linkbtn" data-act="authMode" data-m="setup">Primeiro acesso? Criar administrador</button>' : ''}${soloOn ? '<button class="linkbtn" data-act="authMode" data-m="solo">Vai treinar por conta própria? Criar conta</button>' : ''}`;
+    <button class="linkbtn" data-act="landing">← Conhecer o ARES GYM</button><button class="linkbtn" data-act="authMode" data-m="forgot">Esqueci minha senha</button>${adminExists === false ? '<button class="linkbtn" data-act="authMode" data-m="setup">Primeiro acesso? Criar administrador</button>' : ''}`;
   } else if (mode === 'forgot') {
     h += `<div><h1>Recuperar senha</h1></div><p class="sub">Enviaremos um link para o seu e-mail.</p><form class="stack" data-form="forgot"><div class="field"><label>E-MAIL</label><input id="aLogin" class="wide-input" type="email" autocomplete="email" required></div><div class="auth-err" id="aErr"></div><button class="btn block" id="aBtn">Enviar link</button></form>
     <span class="hint">Contas criadas só com “usuário” (sem e-mail) não têm recuperação: peça ao seu professor ou administrador.</span><button class="linkbtn" data-act="authMode" data-m="login">Voltar</button>`;
-  } else if (mode === 'invite' || mode === 'solo') {
-    const inv = mode === 'invite';
+  } else if (mode === 'invite') {
+    const inv = true;
     h += `<div><h1>Criar conta</h1></div><p class="sub">${inv ? 'Você foi convidado por <b>' + esc(invite.professorName || 'seu professor') + '</b>. Crie seu login para acessar treinos, dieta e evolução.' : 'Monte e acompanhe seus próprios treinos, dieta e cardio.'}</p>
     <form class="stack" data-form="${mode}"><div class="field"><label>NOME</label><input id="aName" class="wide-input" autocomplete="name" required></div><div class="field"><label>E-MAIL OU USUÁRIO</label><input id="aLogin" class="wide-input" autocomplete="username" autocapitalize="none" autocorrect="off" required><span class="hint">Com e-mail você consegue recuperar a senha depois.</span></div><div class="field"><label>SENHA (MÍNIMO 6)</label><input id="aPass" class="wide-input" type="password" autocomplete="new-password" minlength="6" required></div><div class="auth-err" id="aErr">${esc(msg)}</div><button class="btn block" id="aBtn">Criar conta</button></form><button class="linkbtn" data-act="authMode" data-m="login">Já tenho conta · entrar</button>`;
   } else if (mode === 'reset') {
@@ -142,7 +162,7 @@ const FORM = {
       currentUser = data.user; await boot(data.user);
     } catch (e) { registering = false; b.disabled = false; if (currentUser) { authMsg = errMsg(e); try { await sb.auth.signOut() } catch { } } else setAuthErr(errMsg(e)) }
   },
-  invite: () => FORM.signup('aluno'), solo: () => FORM.signup('solo'),
+  invite: () => FORM.signup('aluno'),
   reset: async () => {
     const pw = $('aPass').value, b = $('aBtn');
     if (pw.length < 6) { setAuthErr('A senha precisa ter pelo menos 6 caracteres.'); return }
@@ -158,8 +178,10 @@ const FORM = {
       const email = toEmail(login);
       const prof = await createAuthUser({ name, email, username: usernameOf(email), password: pw, role });
       const id = prof.uid;
-      if (role === 'aluno' && $('cuTpl') && $('cuTpl').checked) await upsertRow('plans', { user_id: id, days: clean(templatePlan()).days });
-      usersCache.push({ uid: id, ...prof }); closeSheet(); go(page); toast(ROLE[role] + ' criado!');
+      if ((role === 'aluno' || role === 'solo') && $('cuTpl') && $('cuTpl').checked) await upsertRow('plans', { user_id: id, days: clean(templatePlan()).days });
+      usersCache.push({ uid: id, ...prof });
+      if (role === 'solo') studentFilter = 'solo';
+      closeSheet(); go(page); toast(role === 'solo' ? 'Aluno solo criado!' : ROLE[role] + ' criado!');
       openSheet(`<h2>Conta criada</h2><p class="muted" style="font-size:13px;line-height:1.6">Passe estes dados para ${esc(name)}. Ele pode trocar a senha depois, em <b>Conta</b>.</p><div class="card stack"><div><div class="eyebrow">LOGIN</div><div style="font-size:17px;font-weight:750;margin-top:5px;word-break:break-all">${esc(loginOf(email))}</div></div><div><div class="eyebrow">SENHA PROVISÓRIA</div><div style="font-size:17px;font-weight:750;margin-top:5px;word-break:break-all">${esc(pw)}</div></div></div><button class="btn block" data-act="closeSheet">Pronto</button>`);
     } catch (e) { err.textContent = errMsg(e); b.disabled = false }
   }
@@ -184,7 +206,13 @@ async function createAuthUser(body) {
   return data.profile;
 }
 async function checkAdminExists() { if (adminExists !== null) return; try { const { data, error } = await sb.rpc('has_admin'); adminExists = error ? true : !!data } catch { adminExists = true } }
-async function loadConfig() { try { const { data } = await sb.rpc('get_solo_signup'); soloOn = !!data } catch { } }
+async function loadConfig() {
+  // Acesso pago e liberado pelo administrador: não há cadastro solo aberto.
+  // soloOn fica sempre false no front; se o admin estiver logado, garante
+  // também solo_signup=false no banco (caso tenha sido ligado algum dia).
+  soloOn = false;
+  if (me && me.role === 'admin') { try { await sb.from('app_config').upsert({ id: 1, solo_signup: false }) } catch { } }
+}
 async function loadInvite() {
   if (!inviteCode || invite) return;
   try { const { data, error } = await sb.rpc('validate_invite', { p_code: inviteCode }); const d = !error && data && data[0]; invite = d ? { professorId: d.professor_id, professorName: d.professor_name, expiresAt: new Date(d.expires_at).getTime() } : null; if (!invite) authMsg = 'Este convite expirou ou foi cancelado. Peça um novo link ao seu professor.' }
@@ -238,9 +266,14 @@ async function openSubject(id, profile, self) {
   ]);
   if (self && me.role === 'aluno') { try { await F.loadMsgs() } catch { } }
   if (self && S().foodDate !== todayKey()) { S().foodDate = todayKey(); S().foods = [] }
-  sel = null; setSelDefault();
+  sel = null; cleanOldExtraDrafts(); setSelDefault();
 }
-function setSelDefault() { const d = subj.plan.days; if (!d.find(x => x.id === sel)) { const s = suggestedDay(); sel = s ? s.id : (d[0] ? d[0].id : null) } }
+function setSelDefault() {
+  cleanOldExtraDrafts();
+  if (subj.self && sel === extraSelToday()) return; // treino extra de hoje em andamento
+  const d = subj.plan.days;
+  if (!d.find(x => x.id === sel)) { const s = suggestedDay(); sel = s ? s.id : (d[0] ? d[0].id : null) }
+}
 async function openStudent(id) {
   const p = usersCache.find(u => u.uid === id); if (!p) return; splash('Abrindo aluno…');
   try { await openSubject(id, p, false); showScreen('shell'); go('workouts') } catch (e) { showScreen('shell'); toast(errMsg(e)); go(page || 'students') }
@@ -298,14 +331,18 @@ function renderHome() {
   const days = subj.plan.days, tk = todayKey(), h = new Date().getHours(), g = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite', sug = suggestedDay(), first = String(me.name).split(' ')[0];
   $('heroEyebrow').textContent = g + ', ' + first;
   const btn = $('heroBtn'); btn.classList.remove('hidden');
-  if (!days.length) { if (me.role === 'solo') { $('heroTitle').textContent = 'Monte o seu treino.'; $('heroText').textContent = 'Crie os dias e exercícios, ou cole um treino que você já tem (WhatsApp, PDF, anotação).'; btn.textContent = 'Montar meu treino' } else { $('heroTitle').textContent = 'Aguardando seu treino.'; $('heroText').textContent = 'Seu professor ainda vai montar a sua ficha. Assim que ele publicar, ela aparece aqui.'; btn.classList.add('hidden') } }
-  else if (!sug) { $('heroTitle').textContent = 'Hoje é dia livre.'; $('heroText').textContent = 'Descanse ou escolha uma ficha para treinar mesmo assim.'; btn.textContent = 'Abrir meus treinos' }
-  else if (isDayDone(sug.name)) { $('heroTitle').textContent = 'Treino de hoje concluído.'; $('heroText').textContent = 'Boa! Confira as outras fichas ou descanse — este treino só libera de novo amanhã.'; btn.textContent = 'Ver treinos' }
-  else { const prog = S().drafts[sug.id] && S().drafts[sug.id].startedAt; $('heroTitle').textContent = sug.name.split(' · ')[1] || sug.name; $('heroText').textContent = sug.exercises.length + ' exercícios planejados para hoje.' + (prog ? ' Você já começou — continue de onde parou.' : ''); btn.textContent = prog ? 'Continuar treino' : 'Iniciar treino' }
+  cleanOldExtraDrafts();
+  const extraDraft = S().drafts[extraSelToday()];
+  if (!days.length) { if (me.role === 'solo') { $('heroTitle').textContent = 'Monte o seu treino.'; $('heroText').textContent = 'Crie os dias e exercícios, cole um treino que você já tem (WhatsApp, PDF, anotação) — ou monte um treino extra só para hoje.'; btn.textContent = 'Montar meu treino' } else { $('heroTitle').textContent = 'Aguardando seu treino.'; $('heroText').textContent = 'Seu professor ainda vai montar a sua ficha. Assim que ele publicar, ela aparece aqui. Enquanto isso, você pode montar um treino extra só para hoje.'; btn.textContent = '+ Treino extra de hoje'; btn.dataset.act = 'extraToday' } }
+  else if (!sug) { $('heroTitle').textContent = 'Hoje não há sugestão no plano.'; $('heroText').textContent = 'Descanse, escolha qualquer treino do plano para fazer hoje ou monte um treino extra avulso.'; btn.textContent = 'Escolher treino do plano' }
+  else if (isDayDone(sug)) { $('heroTitle').textContent = 'Sugestão de hoje concluída.'; $('heroText').textContent = 'Boa! Você já fez “' + sug.name + '” hoje. Pode descansar, escolher outro treino do plano ou montar um extra.'; btn.textContent = 'Ver treinos' }
+  else { const prog = S().drafts[sug.id] && S().drafts[sug.id].startedAt; $('heroTitle').textContent = sug.name.split(' · ')[1] || sug.name; $('heroText').textContent = 'Sugestão para hoje: ' + sug.name + ' · ' + sug.exercises.length + ' exercícios. O dia no nome é só uma sugestão — você pode fazer qualquer treino do plano hoje.' + (prog ? ' Você já começou — continue de onde parou.' : ''); btn.textContent = prog ? 'Continuar treino' : 'Fazer este treino' }
+  if (days.length || me.role === 'solo') btn.dataset.act = 'startToday';
   const lg = readLegacy();
   $('legacyBox').innerHTML = lg ? `<div class="card stack banner"><p><b>Encontramos dados antigos neste aparelho</b> (${(lg.sessions || []).length} treinos). Quer trazer o histórico para a sua conta?</p><div class="footer-actions"><button class="btn small" data-act="importLegacy">Importar histórico</button><button class="btn small ghost" data-act="skipLegacy">Agora não</button></div></div>` : '';
   const un = F.unreadForStudent();
-  $('homeExtra').innerHTML = me.role === 'aluno' && me.professorId ? `<button class="urow" data-act="chatOpen"><div class="avatar">R</div><div class="uinfo"><strong>Recados do professor</strong><small>${un ? un + ' mensagem' + (un > 1 ? 's novas' : ' nova') : 'Toque para conversar'}</small></div>${un ? `<span class="badge">${un}</span>` : ic('chevron', 18)}</button>` : '';
+  $('homeExtra').innerHTML = `<div class="card stack"><h3 class="section-title">Treinar hoje, do seu jeito</h3><p class="muted" style="font-size:13px;line-height:1.6">O dia no nome da ficha é só uma sugestão. Faça qualquer treino do plano hoje — ou monte um extra avulso, que conta para a evolução sem mudar o plano.</p><div class="footer-actions">${days.length ? '<button class="btn small secondary" data-act="choosePlan">Escolher treino do plano</button>' : ''}<button class="btn small" data-act="extraToday">${extraDraft ? 'Continuar treino extra de hoje' : '+ Treino extra de hoje'}</button></div></div>`
+    + (me.role === 'aluno' && me.professorId ? `<button class="urow" data-act="chatOpen"><div class="avatar">R</div><div class="uinfo"><strong>Recados do professor</strong><small>${un ? un + ' mensagem' + (un > 1 ? 's novas' : ' nova') : 'Toque para conversar'}</small></div>${un ? `<span class="badge">${un}</span>` : ic('chevron', 18)}</button>` : '');
   const mon = mondayOf(new Date()), days_ = sessionDays(), L = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
   $('weekStrip').innerHTML = L.map((l, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); const k = keyOf(d); return `<div class="wd ${days_[k] ? 'on' : ''} ${k === tk ? 'today' : ''}">${l}<i></i></div>` }).join('');
   const ws = weekStats(); $('weekCount').textContent = ws.n + ' treino' + (ws.n === 1 ? '' : 's');
@@ -316,11 +353,18 @@ function renderHome() {
 }
 
 /* ============ treinos ============ */
-const curDay = () => subj.plan.days.find(d => d.id === sel) || null;
+const isExtraDay = () => !!(subj && subj.self && sel === extraSelToday());
+const curDay = () => {
+  if (isExtraDay()) {
+    const d = S().drafts[sel] || {};
+    return { id: sel, name: d.extraName || defaultExtraName(), exercises: [], extraDay: true };
+  }
+  return subj.plan.days.find(d => d.id === sel) || null;
+};
 const extrasOf = () => (S().drafts[sel] && S().drafts[sel].extras) || [];
 const allEx = () => { const d = curDay(); return d ? [...d.exercises, ...(subj.self ? extrasOf() : [])] : [] };
 const findEx = eid => allEx().find(e => e.id === eid);
-const draftOf = () => S().drafts[sel] || (S().drafts[sel] = { startedAt: null, note: '', sets: {}, n: {}, notes: {} });
+const draftOf = () => S().drafts[sel] || (S().drafts[sel] = { startedAt: null, note: '', sets: {}, n: {}, notes: {}, ...(isExtraDay() ? { extras: [], extraName: defaultExtraName() } : {}) });
 function nSets(e) { const t = E.typeOf(e); if (t === 'cardio' || t === 'interval') return 1; const d = S().drafts[sel]; return d && d.n && d.n[e.id] != null ? d.n[e.id] : (parseInt(e.sets) || 3) }
 function setRow(eid, s) { const d = draftOf(), a = d.sets[eid] || (d.sets[eid] = []); while (a.length <= s) a.push(E.blankRow()); return a[s] }
 const thumbHTML = ex => { if (ex.video) { const t = E.videoThumb(ex.video); return t ? `<span>▶<br>Vídeo</span><img src="${esc(t)}" alt="" loading="lazy" onerror="this.remove()">` : '<span>▶<br>Vídeo</span>' } const e = exFor(ex); return e ? demoHTML(e, 'sm') : '<span>Ver<br>demo</span>' };
@@ -335,19 +379,30 @@ function lastLine(e, self) {
   return lp.en.setsData && lp.en.setsData.length ? `${self ? 'Última vez' : 'Último registro'}: ${lp.en.setsData.map(x => E.fmtRow(t, x)).join(' · ')} (${ago(lp.date)})` : '';
 }
 function renderWorkouts() {
-  const self = subj.self, edit = subj.canEdit, days = subj.plan.days; setSelDefault(); const day = curDay();
+  const self = subj.self, edit = subj.canEdit, days = subj.plan.days; setSelDefault(); const day = curDay(), extra = isExtraDay();
   $('wTitle').textContent = self ? 'Meus treinos' : 'Treinos do aluno'; $('wEyebrow').textContent = self ? 'Planejamento' : 'Ficha do aluno';
-  $('wSub').textContent = self ? (edit ? 'Monte a sua ficha e marque cada série ao terminar — o descanso começa sozinho.' : 'Marque cada série ao terminar — o descanso começa sozinho.') : 'Monte a ficha. O aluno vê as alterações na hora.';
-  $('workoutPills').innerHTML = days.map(d => `<button class="pill ${d.id === sel ? 'active' : ''}" data-act="selDay" data-id="${d.id}">${esc(d.name)}</button>`).join('') + (edit ? `<button class="pill" data-act="newDay">＋ Novo dia</button>` : '');
-  $('workoutHeading').textContent = day ? day.name : 'Treino'; $('wTools').classList.toggle('hidden', !edit);
-  $('addExBtn').classList.toggle('hidden', !edit || !day); $('dayMenuBtn').classList.toggle('hidden', !edit || !day);
+  $('wSub').textContent = extra
+    ? 'Treino extra avulso de hoje: monte na hora, registre as cargas e conclua. Conta para a evolução e não muda o seu plano.'
+    : self ? (edit ? 'Monte a sua ficha e marque cada série ao terminar — o descanso começa sozinho. O dia no nome é só uma sugestão: faça qualquer treino hoje.' : 'Marque cada série ao terminar — o descanso começa sozinho. O dia no nome é só uma sugestão: faça qualquer treino hoje.') : 'Monte a ficha. O aluno vê as alterações na hora.';
+  const extraDraft = self ? S().drafts[extraSelToday()] : null;
+  $('workoutPills').innerHTML = days.map(d => `<button class="pill ${d.id === sel ? 'active' : ''}" data-act="selDay" data-id="${d.id}">${esc(d.name)}</button>`).join('')
+    + (self && extraDraft ? `<button class="pill ${extra ? 'active' : ''}" data-act="selDay" data-id="${extraSelToday()}">${esc(extraDraft.extraName || defaultExtraName())}</button>` : '')
+    + (edit && !extra ? `<button class="pill" data-act="newDay">＋ Novo dia</button>` : '')
+    + (self && !extraDraft ? `<button class="pill" data-act="extraToday">＋ Treino extra de hoje</button>` : '');
+  $('workoutHeading').textContent = day ? day.name : 'Treino'; $('wTools').classList.toggle('hidden', !edit || extra);
+  const addBtn = $('addExBtn');
+  addBtn.classList.toggle('hidden', !day || (!edit && !extra));
+  addBtn.dataset.act = extra ? 'extraAdd' : 'addExMenu';
+  addBtn.textContent = extra ? '+ Exercício' : '+ Exercício';
+  $('dayMenuBtn').classList.toggle('hidden', !day || (!edit && !extra));
   $('wp').classList.toggle('hidden', !self || !day); $('wFooter').classList.toggle('hidden', !self || !day);
-  if (!day) { $('exerciseList').innerHTML = `<div class="empty">${edit ? 'Nenhum dia de treino ainda. Toque em “＋ Novo dia”, use um modelo ou cole um treino pronto.' : 'Seu professor ainda não montou o seu treino.'}</div>`; return }
+  if ($('wExtraBtn')) $('wExtraBtn').textContent = extra ? '+ Exercício no treino extra' : '+ Exercício extra (só neste treino)';
+  if (!day) { $('exerciseList').innerHTML = `<div class="empty">${edit ? 'Nenhum dia de treino ainda. Toque em “＋ Novo dia”, use um modelo ou cole um treino pronto.' : 'Seu professor ainda não montou o seu treino. Você pode montar um treino extra só para hoje.'}</div>`; return }
   const d = S().drafts[sel] || { sets: {}, notes: {} };
   $('sessNote').value = d.note || '';
   $('exerciseList').innerHTML = allEx().map((e, i) => {
     const t = E.typeOf(e), lastTxt = lastLine(e, self);
-    const head = `<div class="ex-head"><button class="thumb" data-act="demo" data-eid="${e.id}" aria-label="Ver demonstração">${thumbHTML(e)}</button><div class="ex-info"><h3>${e.extra ? '<span class="gtag">EXTRA</span>' : ''}${e.group ? `<span class="gtag">${esc(e.group)}</span>` : ''}${i + 1}. ${esc(e.name)}</h3><p class="exsum">${esc(E.exSummary(e))}</p>${e.note ? `<p class="obs">${esc(e.note)}</p>` : ''}${lastTxt ? `<p class="last">${esc(lastTxt)}</p>` : ''}</div>${e.extra ? `<button class="icon-btn" data-act="rmExtra" data-eid="${e.id}" aria-label="Remover extra">×</button>` : edit ? `<button class="icon-btn" data-act="exMenu" data-eid="${e.id}" aria-label="Opções">${ic('more', 18)}</button>` : ''}</div>`;
+    const head = `<div class="ex-head"><button class="thumb" data-act="demo" data-eid="${e.id}" aria-label="Ver demonstração">${thumbHTML(e)}</button><div class="ex-info"><h3>${e.extra ? '<span class="gtag">EXTRA</span>' : ''}${e.group ? `<span class="gtag">${esc(e.group)}</span>` : ''}${i + 1}. ${esc(e.name)}</h3><p class="exsum">${esc(E.exSummary(e))}</p>${e.note ? `<p class="obs">${esc(e.note)}</p>` : ''}${lastTxt ? `<p class="last">${esc(lastTxt)}</p>` : ''}</div>${e.extra ? `${self ? `<button class="icon-btn" data-act="exMenu" data-eid="${e.id}" aria-label="Opções">${ic('more', 18)}</button>` : ''}<button class="icon-btn" data-act="rmExtra" data-eid="${e.id}" aria-label="Remover extra">×</button>` : edit ? `<button class="icon-btn" data-act="exMenu" data-eid="${e.id}" aria-label="Opções">${ic('more', 18)}</button>` : ''}</div>`;
     if (!self) return `<div class="exercise">${head}</div>`;
     const rows = nSets(e), arr = d.sets[e.id] || [], cols = COLS[t] || COLS.reps; let all = rows > 0, rh = '';
     for (let s = 0; s < rows; s++) {
@@ -357,7 +412,7 @@ function renderWorkouts() {
     const nv = (d.notes && d.notes[e.id]) || '', multi = t === 'reps' || t === 'time';
     const tools = (t === 'interval' ? `<button class="btn small" data-act="ivStart" data-eid="${e.id}">Iniciar intervalos</button>` : '') + (t === 'time' && num(e.secs) ? `<button class="btn small secondary" data-act="timeStart" data-s="${esc(e.secs)}">Cronômetro ${esc(e.secs)}s</button>` : '') + (multi ? `<button class="btn small ghost" data-act="addSet" data-eid="${e.id}">+ série</button>${rows > 1 ? `<button class="btn small ghost" data-act="rmSet" data-eid="${e.id}">− série</button>` : ''}` : '');
     return `<div class="exercise ${all ? 'done' : ''}" data-eid="${e.id}">${head}<div class="sets"><div class="sethead c${cols.length}"><span>#</span>${cols.map(c => `<span>${c[1]}</span>`).join('')}<span>OK</span></div>${rh}${tools ? `<div class="set-actions">${tools}</div>` : ''}</div><details class="note" ${nv ? 'open' : ''}><summary>Anotação deste exercício${nv ? ' ·' : ''}</summary><textarea class="wide-input" data-exnote="${e.id}" placeholder="Ex.: sentei o banco no 4, senti o ombro…">${esc(nv)}</textarea></details></div>`;
-  }).join('') || `<div class="empty">${edit ? 'Nenhum exercício nesta ficha. Toque em “+ Exercício”.' : 'Esta ficha ainda não tem exercícios.'}</div>`;
+  }).join('') || `<div class="empty">${extra ? 'Nenhum exercício ainda. Toque em “+ Exercício” e escolha na biblioteca ou digite o nome.' : edit ? 'Nenhum exercício nesta ficha. Toque em “+ Exercício”.' : 'Esta ficha ainda não tem exercícios.'}</div>`;
   updateWP();
 }
 function updateWP() {
@@ -365,17 +420,18 @@ function updateWP() {
   const d = S().drafts[sel]; let tot = 0, done = 0;
   allEx().forEach(e => { const n = nSets(e); tot += n; if (d && d.sets[e.id]) d.sets[e.id].forEach((r, s) => { if (s < n && r.done) done++ }) });
   $('wpText').textContent = done + '/' + tot + ' séries'; $('wpBar').style.width = (tot ? done / tot * 100 : 0) + '%';
-  const st = d && d.startedAt; if (st) { const sec = Math.floor((Date.now() - st) / 1000); $('wpTime').textContent = Math.floor(sec / 60) + ':' + pad(sec % 60) } else $('wpTime').textContent = 'ainda não iniciado';
+  const st = d && d.startedAt && keyOf(new Date(d.startedAt)) === todayKey() ? d.startedAt : null; if (st) { const sec = Math.floor((Date.now() - st) / 1000); $('wpTime').textContent = Math.floor(sec / 60) + ':' + pad(sec % 60) } else $('wpTime').textContent = 'ainda não iniciado';
 }
 setInterval(updateWP, 1000);
-function touch() { const d = draftOf(); if (!d.startedAt) d.startedAt = Date.now(); wake() }
+function touch() { const d = draftOf(); if (!d.startedAt || keyOf(new Date(d.startedAt)) !== todayKey()) d.startedAt = Date.now(); wake() }
 function finishWorkout() {
   const day = curDay();
   if (!day) return;
 
-  // Bloqueio: treino já concluído hoje?
-  if (isDayDone(day.name)) {
-    openSheet(`<h2>Treino já concluído</h2><p class="muted" style="font-size:13.5px;line-height:1.6">Você já concluiu <b>${esc(day.name)}</b> hoje. Ele só poderá ser realizado novamente a partir de amanhã (próximo dia da semana).</p><button class="btn block" data-act="closeSheet">Entendi</button>`);
+  // Bloqueio: esta ficha do plano já foi concluída hoje? (o extra avulso
+  // pode ser montado de novo e pode coexistir com a ficha do plano)
+  if (!day.extraDay && isDayDone(day)) {
+    openSheet(`<h2>Treino já concluído hoje</h2><p class="muted" style="font-size:13.5px;line-height:1.6">Você já concluiu <b>${esc(day.name)}</b> hoje, então esta ficha só libera de novo amanhã. Quer treinar mais? Escolha outro treino do plano ou monte um treino extra de hoje.</p><div class="footer-actions"><button class="btn" data-act="extraToday">+ Treino extra de hoje</button><button class="btn ghost" data-act="closeSheet">Entendi</button></div>`);
     return;
   }
 
@@ -386,7 +442,7 @@ function finishWorkout() {
 
   allEx().forEach(e => {
     const t = E.typeOf(e);
-    if (!e.extra) planned += nSets(e);
+    if (!e.extra && !day.extraDay) planned += nSets(e); // extra: plan=0, não pune a aderência
     const rows = ((d && d.sets[e.id]) || []).filter(r => r.done || E.rowHasData(r));
     const sd = rows.map(r => ({ kg: num(r.kg), reps: num(r.reps), secs: num(r.secs), km: num(r.km), min: num(r.min), rounds: num(r.rounds) }));
     let best = { kg: 0, reps: 0 };
@@ -412,7 +468,7 @@ function finishWorkout() {
   }
 
   // Confirmação via sheet (substitui o comportamento direto)
-  openSheet(`<h2>Concluir treino?</h2><p class="muted" style="font-size:13.5px;line-height:1.6">Você realmente deseja concluir <b>${esc(day.name)}</b>?<br><br>Depois de concluir, <b>não será possível realizá-lo novamente</b> até o próximo dia da semana. Confirma?</p><div class="footer-actions"><button class="btn" id="cfOk">Sim, concluir</button><button class="btn ghost" data-act="closeSheet">Cancelar</button></div>`);
+  openSheet(`<h2>Concluir treino?</h2><p class="muted" style="font-size:13.5px;line-height:1.6">Você realmente deseja concluir <b>${esc(day.name)}</b>?<br><br>${day.extraDay ? 'Ele fica salvo no histórico e na evolução, <b>sem alterar o seu plano</b>. Depois, se quiser, você pode montar outro extra.' : 'Depois de concluir, <b>esta ficha só libera de novo amanhã</b> — mas você ainda pode fazer outro treino do plano ou um extra hoje.'} Confirma?</p><div class="footer-actions"><button class="btn" id="cfOk">Sim, concluir</button><button class="btn ghost" data-act="closeSheet">Cancelar</button></div>`);
 
   document.getElementById('cfOk').onclick = () => {
     closeSheet();
@@ -422,7 +478,7 @@ function finishWorkout() {
 
 // Lógica real de finalização (chamada só após confirmar)
 function doFinish(day, d, entries, vol, total, planned, prs) {
-  const dur = d && d.startedAt ? Math.round((Date.now() - d.startedAt) / 1000) : 0;
+  const dur = d && d.startedAt && keyOf(new Date(d.startedAt)) === todayKey() ? Math.round((Date.now() - d.startedAt) / 1000) : 0;
   const sess = {
     date: new Date().toISOString(), day: todayKey(), name: day.name,
     duration: dur, volume: Math.round(vol), sets: total, plan: planned, prs,
@@ -433,9 +489,11 @@ function doFinish(day, d, entries, vol, total, planned, prs) {
 
   subj.sessions.push(sess);
   delete S().drafts[sel];
+  if (day.extraDay) { sel = null; setSelDefault() }
 
-  // Impede nova conclusão do mesmo treino no mesmo dia
-  markDayDone(day.name);
+  // Impede nova conclusão da mesma ficha do plano no mesmo dia
+  // (treino extra não bloqueia nada)
+  if (!day.extraDay) markDayDone(day);
 
   saveStateNow(); saveSummary(); releaseWake(); dismissTimer(); renderWorkouts();
   openSheet(`<h2>Treino concluído</h2><div class="sum"><div><b>${dur ? Math.max(1, Math.round(dur / 60)) : '—'}</b><small>MINUTOS</small></div><div><b>${total}</b><small>SÉRIES</small></div><div><b>${fmt(vol, 0)}</b><small>KG DE VOLUME</small></div></div>${prs.length ? prs.map(p => `<div class="pr">Novo recorde: ${esc(p.exercise)} — ${fmt(p.load)} kg <span class="muted">(antes ${fmt(p.prev)} kg)</span></div>`).join('') : `<p class="muted" style="font-size:13px">Treino salvo no histórico.${me.role === 'aluno' ? ' Seu professor consegue ver suas anotações.' : ''}</p>`}<button class="btn block" data-act="closeSheet">Fechar</button>`);
@@ -447,7 +505,12 @@ function viewSession(id) {
 
 /* ---- edição da ficha (professor/admin) ---- */
 function exMenu(eid) {
-  const d = curDay(), i = d.exercises.findIndex(e => e.id === eid), e = d.exercises[i], n = d.exercises.length;
+  const d = curDay(), e = findEx(eid); if (!e) return;
+  if (e.extra) { // exercício avulso (extra na ficha ou treino extra): não mexe no plano
+    openSheet(`<h2>${esc(e.name)}</h2><button class="menu-btn" data-act="demo" data-eid="${eid}">Ver demonstração</button><button class="menu-btn" data-act="editEx" data-eid="${eid}">Editar exercício (tipo, séries, vídeo, observação)</button><button class="menu-btn" data-act="rmExtra" data-eid="${eid}" style="color:var(--mut)">Remover deste treino</button>`);
+    return;
+  }
+  const i = d.exercises.findIndex(x => x.id === eid), n = d.exercises.length;
   openSheet(`<h2>${esc(e.name)}</h2><button class="menu-btn" data-act="demo" data-eid="${eid}">Ver demonstração</button><button class="menu-btn" data-act="pickSwap" data-eid="${eid}">Trocar demonstração</button><button class="menu-btn" data-act="editEx" data-eid="${eid}">Editar exercício (tipo, séries, vídeo, observação)</button>${i > 0 ? `<button class="menu-btn" data-act="moveEx" data-eid="${eid}" data-d="-1">Mover para cima</button>` : ''}${i < n - 1 ? `<button class="menu-btn" data-act="moveEx" data-eid="${eid}" data-d="1">Mover para baixo</button>` : ''}<button class="menu-btn" data-act="delEx" data-eid="${eid}" style="color:var(--mut)">Remover da ficha</button>`);
 }
 function pickSheet(mode, eid) {
@@ -455,7 +518,7 @@ function pickSheet(mode, eid) {
 }
 let pick = { mode: 'add', eid: null };
 function addExtra(ex) { const d = draftOf(); (d.extras || (d.extras = [])).push({ ...ex, extra: true }); touch(); saveState(); closeSheet(); renderWorkouts(); toast('Exercício extra: vale só para este treino.') }
-function addPicked(ex) { if (pick.mode === 'extra') { addExtra(ex); return } curDay().exercises.push(ex); savePlan(); closeSheet(); renderWorkouts(); toast('Adicionado — ajuste séries e reps em ⋯') }
+function addPicked(ex) { if (pick.mode === 'extra' || isExtraDay()) { addExtra(ex); return } curDay().exercises.push(ex); savePlan(); closeSheet(); renderWorkouts(); toast('Adicionado — ajuste séries e reps em ⋯') }
 function renderPick() {
   const box = $('pickRes'); if (!box) return; const q = $('pickQ').value.trim(), mine = pick.mode !== 'swap' ? F.customMatches(q) : [];
   const mineHTML = mine.length ? `<div class="eyebrow">MEUS EXERCÍCIOS</div>` + mine.map(i => `<div class="pick-row"><div class="pth"><span>${i.video ? '▶' : '★'}</span></div><div><strong>${esc(i.name)}</strong><small>${esc(E.TYPES[i.type || 'reps'].split(' (')[0])}${i.video ? ' · com vídeo' : ''}</small></div><button class="btn small" data-act="usePickCustom" data-id="${esc(i.id)}">Adicionar</button></div>`).join('') + '<div class="eyebrow" style="margin-top:6px">BIBLIOTECA</div>' : '';
@@ -553,11 +616,22 @@ function mealSheet(id) {
 
 /* ============ professor / admin ============ */
 const badge = u => u.active === false ? '<span class="badge off">Desativado</span>' : '<span class="badge">Ativo</span>';
-let studentQ = '';
+let studentQ = '', studentFilter = 'todos'; // admin: 'personal' | 'solo' | 'todos'
 function renderStudents() {
-  const adm = me.role === 'admin', list = usersCache.filter(u => u.role === 'aluno' || (adm && u.role === 'solo')), act = list.filter(u => u.active !== false).length;
-  $('studentsBody').innerHTML = `<div><div class="eyebrow">${adm ? 'Visão geral' : 'Seus alunos'}</div><h2 class="page-title">${adm ? 'Alunos' : 'Alunos'}</h2><p class="muted" style="font-size:13px">${adm ? 'Todos os alunos e usuários solo do sistema.' : 'Crie contas ou convide por link, monte treinos e dietas e acompanhe a evolução.'}</p></div>
-  <div id="dash" class="stack"><div class="stats"><div class="stat"><div class="label">TOTAL</div><div class="value">${list.length}</div><div class="sub">${adm ? 'usuários' : 'alunos'}</div></div><div class="stat"><div class="label">ATIVOS</div><div class="value">${act}</div><div class="sub">${list.length - act} desativado${list.length - act === 1 ? '' : 's'}</div></div></div></div>
+  const adm = me.role === 'admin';
+  const personal = usersCache.filter(u => u.role === 'aluno');
+  const solos = adm ? usersCache.filter(u => u.role === 'solo') : [];
+  const list = adm ? [...personal, ...solos] : personal;
+  const act = list.filter(u => u.active !== false).length;
+  const actP = personal.filter(u => u.active !== false).length;
+  const actS = solos.filter(u => u.active !== false).length;
+  const tab = (k, label, n) => `<button class="${studentFilter === k ? 'on' : ''}" data-act="studentFilter" data-f="${k}">${label} (${n})</button>`;
+  $('studentsBody').innerHTML = `<div><div class="eyebrow">${adm ? 'Visão geral' : 'Seus alunos'}</div><h2 class="page-title">Alunos</h2><p class="muted" style="font-size:13px">${adm ? 'Alunos com personal e alunos solo (treino próprio), separados. O acesso é liberado por você: não há cadastro aberto.' : 'Crie contas ou convide por link, monte treinos e dietas e acompanhe a evolução.'}</p></div>
+  <div id="dash" class="stack">${adm
+    ? `<div class="stats stats3"><div class="stat"><div class="label">COM PERSONAL</div><div class="value">${personal.length}</div><div class="sub">${actP} ativo${actP === 1 ? '' : 's'} · ${personal.length - actP} desativado${personal.length - actP === 1 ? '' : 's'}</div></div><div class="stat"><div class="label">SOLO</div><div class="value">${solos.length}</div><div class="sub">${actS} ativo${actS === 1 ? '' : 's'} · ${solos.length - actS} desativado${solos.length - actS === 1 ? '' : 's'}</div></div><div class="stat"><div class="label">TOTAL</div><div class="value">${list.length}</div><div class="sub">${act} ativo${act === 1 ? '' : 's'}</div></div></div>`
+    : `<div class="stats"><div class="stat"><div class="label">TOTAL</div><div class="value">${list.length}</div><div class="sub">alunos</div></div><div class="stat"><div class="label">ATIVOS</div><div class="value">${act}</div><div class="sub">${list.length - act} desativado${list.length - act === 1 ? '' : 's'}</div></div></div>`}</div>
+  ${adm ? `<div class="seg seg3" role="tablist" aria-label="Tipo de aluno">${tab('personal', 'Com personal', personal.length)}${tab('solo', 'Solo / treino próprio', solos.length)}${tab('todos', 'Todos', list.length)}</div>
+  <button class="btn" data-act="newUser" data-role="solo" style="white-space:nowrap">+ Novo aluno solo</button>` : ''}
   <div class="row" style="gap:8px"><input id="studentQ" class="wide-input" type="search" placeholder="Buscar aluno…" value="${esc(studentQ)}" autocomplete="off">${adm ? '' : `<button class="btn secondary" data-act="inviteOpen" style="white-space:nowrap">Convidar</button><button class="btn" data-act="newUser" data-role="aluno" style="white-space:nowrap">+ Novo</button>`}</div><div class="stack" id="studentList"></div>`;
   paintDash(); paintStudents();
 }
@@ -573,21 +647,26 @@ function openStudentsPage() {
 function paintStudents() {
   if (!$('studentList')) return;
   const q = normalize(studentQ), adm = me.role === 'admin', prof = me.role === 'professor';
-  const list = usersCache.filter(u => (u.role === 'aluno' || (adm && u.role === 'solo')) && (!q || normalize(u.name + ' ' + loginOf(u.email)).includes(q)));
+  const inFilter = u => !adm || studentFilter === 'todos' || (studentFilter === 'solo' ? u.role === 'solo' : u.role === 'aluno');
+  const list = usersCache.filter(u => (u.role === 'aluno' || (adm && u.role === 'solo')) && inFilter(u) && (!q || normalize(u.name + ' ' + loginOf(u.email)).includes(q)));
   $('studentList').innerHTML = list.map(u => {
-    const p = adm ? usersCache.find(x => x.uid === u.professorId) : null, m = prof && u.uid in F.sums ? F.metaOf(u) : null;
-    return `<button class="urow" data-act="openStudent" data-id="${u.uid}"><div class="avatar">${esc(initial(u.name))}</div><div class="uinfo"><strong>${esc(u.name)}${m && m.newMsg ? ' <span class="dot" title="Recado novo"></span>' : ''}</strong><small>${esc(m ? m.line : loginOf(u.email))}${p ? ' · Prof. ' + esc(p.name) : ''}${u.role === 'solo' ? ' · Treino próprio' : ''}</small></div>${m && m.alert ? '<span class="badge warn">Parado</span>' : badge(u)}</button>`
-  }).join('') || `<div class="empty">${usersCache.some(u => u.role === 'aluno' || u.role === 'solo') ? 'Nenhum aluno encontrado.' : (adm ? 'Ainda não há alunos cadastrados.' : 'Você ainda não tem alunos. Toque em “Convidar” para enviar um link ou em “+ Novo” para criar a conta.')}</div>`;
+    const p = adm && u.role === 'aluno' ? usersCache.find(x => x.uid === u.professorId) : null, m = prof && u.uid in F.sums ? F.metaOf(u) : null;
+    const kind = u.role === 'solo' ? ' <span class="badge plain">Treino próprio</span>' : '';
+    const sub = m ? m.line : loginOf(u.email) + (u.role === 'solo' ? ' · Aluno solo, sem personal' : p ? ' · Prof. ' + p.name : adm ? ' · Sem professor vinculado' : '');
+    return `<button class="urow" data-act="openStudent" data-id="${u.uid}"><div class="avatar">${esc(initial(u.name))}</div><div class="uinfo"><strong>${esc(u.name)}${m && m.newMsg ? ' <span class="dot" title="Recado novo"></span>' : ''}${kind}</strong><small>${esc(sub)}</small></div>${m && m.alert ? '<span class="badge warn">Parado</span>' : badge(u)}</button>`
+  }).join('') || `<div class="empty">${q ? 'Nenhum aluno encontrado nessa busca.' : adm && studentFilter === 'solo' ? 'Nenhum aluno solo ainda. Toque em “+ Novo aluno solo” para criar a conta de quem treina por conta própria.' : adm && studentFilter === 'personal' ? 'Nenhum aluno com personal ainda.' : adm ? 'Ainda não há alunos cadastrados.' : 'Você ainda não tem alunos. Toque em “Convidar” para enviar um link ou em “+ Novo” para criar a conta.'}</div>`;
 }
 function renderProfessors() {
   const list = usersCache.filter(u => u.role === 'professor'), act = list.filter(u => u.active !== false).length, total = usersCache.filter(u => u.role === 'aluno').length;
   $('professorsBody').innerHTML = `<div><div class="eyebrow">Controle geral</div><h2 class="page-title">Professores</h2><p class="muted" style="font-size:13px">Ative ou desative o acesso de cada professor.</p></div>
-  <div class="stats"><div class="stat"><div class="label">PROFESSORES</div><div class="value">${list.length}</div><div class="sub">${act} ativo${act === 1 ? '' : 's'}</div></div><div class="stat"><div class="label">ALUNOS</div><div class="value">${total}</div><div class="sub">no sistema</div></div></div>
+  <div class="stats"><div class="stat"><div class="label">PROFESSORES</div><div class="value">${list.length}</div><div class="sub">${act} ativo${act === 1 ? '' : 's'}</div></div><div class="stat"><div class="label">ALUNOS COM PERSONAL</div><div class="value">${total}</div><div class="sub">vinculados a professores</div></div></div>
   <button class="btn" data-act="newUser" data-role="professor">+ Novo professor</button>
   <div class="stack">${list.map(u => { const n = usersCache.filter(s => s.professorId === u.uid).length; return `<button class="urow" data-act="profSheet" data-id="${u.uid}"><div class="avatar">${esc(initial(u.name))}</div><div class="uinfo"><strong>${esc(u.name)}</strong><small>${esc(loginOf(u.email))} · ${n} aluno${n === 1 ? '' : 's'}</small></div>${badge(u)}</button>` }).join('') || '<div class="empty">Nenhum professor ainda. Toque em “+ Novo professor”.</div>'}</div>`;
 }
 function newUserSheet(role) {
-  openSheet(`<h2>${role === 'aluno' ? 'Novo aluno' : 'Novo professor'}</h2><form class="stack" data-form="createUser" data-role="${role}"><div class="field"><label>NOME</label><input id="cuName" class="wide-input" autocomplete="off" required></div><div class="field"><label>E-MAIL OU USUÁRIO</label><input id="cuLogin" class="wide-input" autocapitalize="none" autocorrect="off" autocomplete="off" required><span class="hint">Use e-mail se quiser que a pessoa possa recuperar a senha. Ou um usuário simples, como joao.silva.</span></div><div class="field"><label>SENHA PROVISÓRIA (MÍNIMO 6)</label><input id="cuPass" class="wide-input" autocomplete="off" required></div>${role === 'aluno' ? `<label class="switch"><span>Começar com treino modelo</span><input type="checkbox" id="cuTpl"></label>` : ''}<div class="auth-err" id="cuErr"></div><button class="btn block" id="cuBtn">Criar conta</button></form>`);
+  const title = role === 'aluno' ? 'Novo aluno' : role === 'solo' ? 'Novo aluno solo' : 'Novo professor';
+  const desc = role === 'solo' ? '<p class="muted" style="font-size:13px;line-height:1.6">Aluno solo treina por conta própria: ele monta o próprio treino e dieta, sem personal. A conta só é criada por você, depois do contato e da liberação do acesso.</p>' : '';
+  openSheet(`<h2>${title}</h2>${desc}<form class="stack" data-form="createUser" data-role="${role}"><div class="field"><label>NOME</label><input id="cuName" class="wide-input" autocomplete="off" required></div><div class="field"><label>E-MAIL OU USUÁRIO</label><input id="cuLogin" class="wide-input" autocapitalize="none" autocorrect="off" autocomplete="off" required><span class="hint">Use e-mail se quiser que a pessoa possa recuperar a senha. Ou um usuário simples, como joao.silva.</span></div><div class="field"><label>SENHA PROVISÓRIA (MÍNIMO 6)</label><input id="cuPass" class="wide-input" autocomplete="off" required></div>${role === 'aluno' || role === 'solo' ? `<label class="switch"><span>Começar com treino modelo</span><input type="checkbox" id="cuTpl"></label>` : ''}<div class="auth-err" id="cuErr"></div><button class="btn block" id="cuBtn">Criar conta</button></form>`);
 }
 function profSheet(id) {
   const u = usersCache.find(x => x.uid === id); if (!u) return; const st = usersCache.filter(s => s.professorId === id);
@@ -621,7 +700,6 @@ function renderAccount() {
   <div class="card stack"><h3 class="section-title">Alterar senha</h3><div class="field"><label>SENHA ATUAL</label><input id="pwCur" class="wide-input" type="password" autocomplete="current-password"></div><div class="field"><label>NOVA SENHA (MÍNIMO 6)</label><input id="pwNew" class="wide-input" type="password" autocomplete="new-password"></div><div class="auth-err" id="pwErr"></div><button class="btn secondary" data-act="changePw">Atualizar senha</button></div>
   ${selfRole(me.role) && subj && subj.self ? `<div class="card stack"><h3 class="section-title">Ajustes do treino</h3><label class="switch"><span>Iniciar descanso ao marcar uma série</span><input type="checkbox" id="setAuto" ${S().settings.autoRest ? 'checked' : ''}></label><div class="row"><span style="font-size:13.5px;font-weight:650">Descanso padrão</span><select id="setRest" class="sel" style="width:110px">${[30, 45, 60, 90, 120, 150, 180, 240].map(s => `<option value="${s}" ${s === S().settings.rest ? 'selected' : ''}>${Math.floor(s / 60)}:${pad(s % 60)}</option>`).join('')}</select></div></div>
   <div class="card stack"><h3 class="section-title">Backup dos dados</h3><p class="muted" style="font-size:12.5px;line-height:1.6">Seus dados ficam salvos na sua conta. Se quiser, exporte uma cópia ou importe um backup antigo do ARES GYM.</p><div class="footer-actions"><button class="btn secondary" data-act="export">Exportar backup</button><label class="btn ghost" style="display:inline-flex;align-items:center">Importar backup<input type="file" accept="application/json" style="display:none" id="importFile"></label></div></div>` : ''}
-  ${me.role === 'admin' ? `<div class="card stack"><h3 class="section-title">Cadastro livre</h3><label class="switch"><span>Permitir que pessoas criem conta para treinar sozinhas</span><input type="checkbox" id="soloToggle" ${soloOn ? 'checked' : ''}></label><p class="notice">Quando ligado, a tela de login mostra “Criar conta”. Quem entra assim não tem professor.</p></div>` : ''}
   <button class="btn ghost block" data-act="logout">Sair da conta</button>`;
 }
 
@@ -659,34 +737,49 @@ document.addEventListener('visibilitychange', async () => {
 const ACT = {
   go: d => { if (subj && !subj.self && ['students', 'professors', 'account', 'library'].includes(d.p)) { stopSubject(); subj = null } go(d.p) },
   closeSheet: () => closeSheet(), closeStudent: () => closeStudent(),
-  authMode: d => renderAuth(d.m), landing: () => showLanding('', true), landingLogin: () => renderAuth('login'), landingSetup: () => renderAuth('setup'), landingSolo: () => renderAuth('solo'), logout: async () => { saveStateNow(); stopSubject(); try { await sb.auth.signOut() } catch { } },
+  authMode: d => renderAuth(d.m), landing: () => showLanding('', true), landingLogin: () => renderAuth('login'), landingSetup: () => renderAuth('setup'), logout: async () => { saveStateNow(); stopSubject(); try { await sb.auth.signOut() } catch { } },
   theme: d => { setTheme(d.t); renderAccount() },
   changePw: async () => {
     const cur = $('pwCur').value, nw = $('pwNew').value, err = $('pwErr'); err.textContent = ''; if (nw.length < 6) { err.textContent = 'A nova senha precisa ter pelo menos 6 caracteres.'; return }
     try { registering = true; const { error: e1 } = await sb.auth.signInWithPassword({ email: currentUser.email, password: cur }); if (e1) throw e1; const { error: e2 } = await sb.auth.updateUser({ password: nw }); if (e2) throw e2; registering = false; $('pwCur').value = ''; $('pwNew').value = ''; toast('Senha atualizada!') } catch (e) { registering = false; err.textContent = errMsg(e) }
   },
-  startToday: () => { const s = suggestedDay(); if (s && !subj.sessions.some(x => x.day === todayKey() && x.name === s.name)) sel = s.id; go('workouts') },
+  startToday: () => { const s = suggestedDay(); if (s && !isDayDone(s)) sel = s.id; else if (!curDay() || isExtraDay()) { const f = subj.plan.days[0]; if (f) sel = f.id } go('workouts') },
+  choosePlan: () => { const s = suggestedDay(); sel = s ? s.id : (subj.plan.days[0] ? subj.plan.days[0].id : sel); go('workouts'); toast('Escolha qualquer treino do plano para fazer hoje.') },
+  extraToday: () => {
+    cleanOldExtraDrafts();
+    sel = extraSelToday();
+    const isNew = !S().drafts[sel];
+    draftOf(); saveState();
+    go('workouts');
+    if (isNew || !extrasOf().length) ACT.extraAdd();
+  },
+  studentFilter: d => { studentFilter = d.f; renderStudents() },
   selDay: d => { sel = d.id; renderWorkouts() },
   newDay: () => dayForm('Novo dia de treino', '', 'saveNewDay'),
   saveNewDay: () => { const n = $('dName').value.trim(); if (!n) return; const day = { id: uid(), name: n, exercises: [] }; subj.plan.days.push(day); sel = day.id; savePlan(); closeSheet(); renderWorkouts() },
-  dayMenu: () => openSheet(`<h2>${esc(curDay().name)}</h2><button class="menu-btn" data-act="renameDay">Renomear este dia</button><button class="menu-btn" data-act="newDay">Novo dia de treino</button><button class="menu-btn" data-act="delDay" style="color:var(--mut)">Excluir este dia</button>`),
-  renameDay: () => dayForm('Renomear dia', curDay().name, 'saveRename'),
-  saveRename: () => { const n = $('dName').value.trim(); if (n) { curDay().name = n; savePlan() } closeSheet(); renderWorkouts() },
-  delDay: () => { if (!confirm('Excluir "' + curDay().name + '" e todos os seus exercícios? O histórico do aluno é mantido.')) return; subj.plan.days = subj.plan.days.filter(d => d.id !== sel); sel = null; setSelDefault(); savePlan(); closeSheet(); renderWorkouts() },
+  dayMenu: () => isExtraDay()
+    ? openSheet(`<h2>${esc(curDay().name)}</h2><p class="muted" style="font-size:12.5px;line-height:1.55">Treino extra avulso de hoje. Ele não faz parte do plano e some depois de concluído ou descartado.</p><button class="menu-btn" data-act="renameDay">Renomear este treino extra</button><button class="menu-btn" data-act="delDay" style="color:var(--mut)">Descartar treino extra</button>`)
+    : openSheet(`<h2>${esc(curDay().name)}</h2><button class="menu-btn" data-act="renameDay">Renomear este dia</button><button class="menu-btn" data-act="newDay">Novo dia de treino</button><button class="menu-btn" data-act="delDay" style="color:var(--mut)">Excluir este dia</button>`),
+  renameDay: () => dayForm(isExtraDay() ? 'Renomear treino extra' : 'Renomear dia', curDay().name, 'saveRename'),
+  saveRename: () => { const n = $('dName').value.trim(); if (n) { if (isExtraDay()) { draftOf().extraName = n; saveState() } else { curDay().name = n; savePlan() } } closeSheet(); renderWorkouts() },
+  delDay: () => {
+    if (isExtraDay()) { if (!confirm('Descartar o treino extra de hoje? O plano não é alterado.')) return; delete S().drafts[sel]; sel = null; setSelDefault(); saveStateNow(); closeSheet(); renderWorkouts(); return }
+    if (!confirm('Excluir "' + curDay().name + '" e todos os seus exercícios? O histórico do aluno é mantido.')) return; subj.plan.days = subj.plan.days.filter(d => d.id !== sel); sel = null; setSelDefault(); savePlan(); closeSheet(); renderWorkouts()
+  },
   addExMenu: () => openSheet(`<h2>Novo exercício</h2><button class="menu-btn" data-act="pickAdd">Escolher na biblioteca${me.role !== 'aluno' ? ' ou em Meus exercícios' : ''}</button><p class="muted" style="font-size:12px">…ou crie manualmente:</p>${F.exFormHTML()}<button class="btn block" data-act="createEx">Adicionar à ficha</button>`),
-  extraAdd: () => openSheet(`<h2>Exercício extra</h2><p class="muted" style="font-size:12.5px;line-height:1.55">Fez algo a mais hoje? Registre aqui. Fica só neste treino e <b style="color:var(--text)">não muda a sua ficha</b>.</p><button class="menu-btn" data-act="pickExtra">Escolher na biblioteca${me.role !== 'aluno' ? ' ou em Meus exercícios' : ''}</button><p class="muted" style="font-size:12px">…ou digite:</p>${F.exFormHTML()}<button class="btn block" data-act="createExtra">Adicionar a este treino</button>`),
+  extraAdd: () => openSheet(`<h2>${isExtraDay() ? 'Adicionar ao treino extra' : 'Exercício extra'}</h2><p class="muted" style="font-size:12.5px;line-height:1.55">Fez algo a mais hoje? Registre aqui. Fica só neste treino e <b style="color:var(--text)">não muda a sua ficha</b>.</p><button class="menu-btn" data-act="pickExtra">Escolher na biblioteca${me.role !== 'aluno' ? ' ou em Meus exercícios' : ''}</button><p class="muted" style="font-size:12px">…ou digite:</p>${F.exFormHTML()}<button class="btn block" data-act="createExtra">Adicionar a este treino</button>`),
   pickExtra: () => pickSheet('extra'), createExtra: () => { const o = F.readExForm(); if (!o.name) { alert('Digite o nome do exercício.'); return } addExtra({ id: uid(), lib: '', ...o }) },
   rmExtra: d => { if (!confirm('Remover este exercício extra do treino de hoje?')) return; const dr = draftOf(); dr.extras = extrasOf().filter(e => e.id !== d.eid); delete dr.sets[d.eid]; saveState(); renderWorkouts() },
   pickAdd: () => pickSheet('add'), pickSwap: d => pickSheet('swap', d.eid),
-  createEx: () => { const o = F.readExForm(); if (!o.name) { alert('Digite o nome do exercício.'); return } curDay().exercises.push({ id: uid(), lib: '', ...o }); savePlan(); closeSheet(); renderWorkouts() },
+  createEx: () => { const o = F.readExForm(); if (!o.name) { alert('Digite o nome do exercício.'); return } if (isExtraDay()) { addExtra({ id: uid(), lib: '', ...o }); return } curDay().exercises.push({ id: uid(), lib: '', ...o }); savePlan(); closeSheet(); renderWorkouts() },
   exMenu: d => exMenu(d.eid),
   editEx: d => { const e = findEx(d.eid); openSheet(`<h2>Editar exercício</h2>${F.exFormHTML(e)}<button class="btn block" data-act="saveEx" data-eid="${d.eid}">Salvar</button>`) },
-  saveEx: d => { const e = findEx(d.eid), o = F.readExForm(); if (!o.name) { alert('Digite o nome.'); return } Object.assign(e, o); savePlan(); closeSheet(); renderWorkouts() },
-  moveEx: d => { const a = curDay().exercises, i = a.findIndex(e => e.id === d.eid), j = i + +d.d; if (j < 0 || j >= a.length) return;[a[i], a[j]] = [a[j], a[i]]; savePlan(); closeSheet(); renderWorkouts() },
-  delEx: d => { if (!confirm('Remover este exercício da ficha?')) return; const day = curDay(); day.exercises = day.exercises.filter(e => e.id !== d.eid); savePlan(); closeSheet(); renderWorkouts() },
+  saveEx: d => { const e = findEx(d.eid), o = F.readExForm(); if (!o.name) { alert('Digite o nome.'); return } Object.assign(e, o); if (e.extra) saveState(); else savePlan(); closeSheet(); renderWorkouts() },
+  moveEx: d => { if (isExtraDay()) return; const a = curDay().exercises, i = a.findIndex(e => e.id === d.eid), j = i + +d.d; if (j < 0 || j >= a.length) return;[a[i], a[j]] = [a[j], a[i]]; savePlan(); closeSheet(); renderWorkouts() },
+  delEx: d => { if (isExtraDay()) { ACT.rmExtra(d); return } if (!confirm('Remover este exercício da ficha?')) return; const day = curDay(); day.exercises = day.exercises.filter(e => e.id !== d.eid); savePlan(); closeSheet(); renderWorkouts() },
   usePick: d => {
     const e = X.MAP[d.id]; if (!e) return;
-    if (pick.mode === 'extra') { addExtra({ id: uid(), name: exName(e), type: 'reps', sets: '3', reps: '8–12', note: '', lib: e.id }); return }
+    if (pick.mode === 'extra' || isExtraDay()) { addExtra({ id: uid(), name: exName(e), type: 'reps', sets: '3', reps: '8–12', note: '', lib: e.id }); return }
     if (pick.mode === 'add') { curDay().exercises.push({ id: uid(), name: exName(e), sets: '3', reps: '8–12', note: '', lib: e.id }); toast('Adicionado — ajuste séries e reps em ⋯') }
     else { const x = findEx(pick.eid); if (x) x.lib = e.id; toast('Demonstração atualizada!') }
     savePlan(); closeSheet(); renderWorkouts();
@@ -694,7 +787,7 @@ const ACT = {
   unlink: d => { const x = findEx(d.eid); if (x) x.lib = 'none'; savePlan(); closeSheet(); renderWorkouts() },
   addSet: d => { const e = findEx(d.eid), dr = draftOf(); dr.n[e.id] = nSets(e) + 1; saveState(); renderWorkouts() },
   rmSet: d => { const e = findEx(d.eid), n = nSets(e); if (n <= 1) return; const dr = draftOf(); dr.n[e.id] = n - 1; if (dr.sets[e.id]) dr.sets[e.id].length = Math.min(dr.sets[e.id].length, n - 1); saveState(); renderWorkouts() },
-  clearDraft: () => { if (!confirm('Limpar todos os campos deste treino?')) return; delete S().drafts[sel]; saveStateNow(); renderWorkouts() },
+  clearDraft: () => { if (!confirm(isExtraDay() ? 'Descartar o treino extra de hoje?' : 'Limpar todos os campos deste treino?')) return; const wasExtra = isExtraDay(); delete S().drafts[sel]; if (wasExtra) { sel = null; setSelDefault() } saveStateNow(); renderWorkouts() },
   finish: () => finishWorkout(),
   demo: d => { const e = findEx(d.eid); if (e && (e.video || e.howto)) { F.customDetail(e); return } const x = e && exFor(e); if (x) detailSheet(x.id, d.eid); else if (subj.canEdit) pickSheet('swap', d.eid); else toast(X.state === 'ok' ? 'Sem demonstração para este exercício.' : 'Carregando demonstrações…') },
   openEx: d => detailSheet(d.id), fav: (d, el) => { const f = favs(), i = f.indexOf(d.id); if (i >= 0) f.splice(i, 1); else f.push(d.id); setFavs(f); el.textContent = f.includes(d.id) ? '★' : '☆'; if (page === 'library') renderLibResults() },
@@ -757,7 +850,6 @@ document.addEventListener('change', e => {
     touch(); saveState(); updateWP(); if (t.checked && S().settings.autoRest && (ty === 'reps' || ty === 'time') && !midGroup) { ac(); startRest(S().settings.rest) }
   }
   else if (t.id === 'exSel') EV.renderExChart();
-  else if (t.id === 'soloToggle') { sb.from('app_config').upsert({ id: 1, solo_signup: t.checked }).then(({ error }) => { if (error) throw error }).then(() => { soloOn = t.checked; toast(t.checked ? 'Cadastro livre ligado.' : 'Cadastro livre desligado.') }).catch(e => { t.checked = !t.checked; toast(errMsg(e)) }) }
   else if (t.id === 'libEquip') { lib.equip = t.value; lib.shown = 24; renderLibResults() } else if (t.id === 'libLevel') { lib.level = t.value; lib.shown = 24; renderLibResults() }
   else if (t.id === 'setAuto') { S().settings.autoRest = t.checked; saveStateNow() } else if (t.id === 'setRest') { S().settings.rest = +t.value; saveStateNow() }
   else if (t.id === 'importFile') {
