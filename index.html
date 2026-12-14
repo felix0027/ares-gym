@@ -135,9 +135,9 @@ window.addEventListener('error',function(e){window.__errs.push(e.message||'falha
 window.addEventListener('unhandledrejection',function(e){window.__errs.push(String((e.reason&&e.reason.message)||e.reason))});
 function diag(){
  var box=document.getElementById('splashMsg');if(!box)return;
- var files=['app.js','util.js','firebase-config.js','style.css'];
+ var files=['app.js','util.js','data.js','supabase-config.js','style.css'];
  Promise.all(files.map(function(f){return fetch(f,{cache:'no-store'}).then(function(r){return r.text().then(function(t){var ok=r.ok,hint='';
-   if(f==='firebase-config.js'&&ok){if(!/export/.test(t))hint=' — falta a palavra "export" no início';else if(/COLE_AQUI/.test(t))hint=' — ainda tem COLE_AQUI'}
+   if(f==='supabase-config.js'&&ok){if(!/export/.test(t))hint=' — falta a palavra "export" no início';else if(/COLE_AQUI/.test(t))hint=' — ainda tem COLE_AQUI'}
    return f+(ok?' ✓':' ✗ não encontrado ('+r.status+')')+hint})}).catch(function(){return f+' ✗ falhou'})})).then(function(l){
   box.textContent='';var t=document.createElement('div');t.style.cssText='font-weight:700;color:var(--text);margin-bottom:10px';t.textContent='Não foi possível iniciar o app.';box.appendChild(t);
   l.forEach(function(x){var d=document.createElement('div');d.textContent=x;box.appendChild(d)});

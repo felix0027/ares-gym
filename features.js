@@ -1,6 +1,6 @@
 // ARES GYM — funcionalidades da Fase 1 (biblioteca própria, modelos, colar treino, intervalos, cardio, recados, convite, painel)
 // + MODELOS PREDEFINIDOS DE TREINO (Divisão ABCD) para professores/admin
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getRow, upsertRow, listMessages, watchMessages, insertRows, deleteRow, activityToRow, newId } from './data.js';
 import { $, esc, num, fmt, pad, keyOf, todayKey, parseKey, mondayOf, normalize, uid, clean, ic, ago, MUS } from './util.js';
 import * as E from './extras.js';
 
@@ -24,17 +24,26 @@ const G = () => C.subj();
 export const pro = { alertDays: 4, seen: {}, inviteCode: '', inviteExp: 0 };
 export const lib = { items: [] };
 export const tpl = { items: [] };
-const base = () => ['users', C.me().uid, 'data'];
 export async function loadMine() {
-  const names = ['pro', 'library', 'templates'];
-  const r = await Promise.all(names.map(n => getDoc(doc(C.db, ...base(), n)).catch(() => null)));
-  if (r[0] && r[0].exists()) Object.assign(pro, r[0].data());
-  lib.items = (r[1] && r[1].exists() && r[1].data().items) || [];
-  tpl.items = (r[2] && r[2].exists() && r[2].data().items) || [];
+  const uid = C.me().uid;
+  const ownerRow = async table => {
+    const { data } = await C.sb.from(table).select('*').eq('owner_id', uid).maybeSingle();
+    return data;
+  };
+  const [p, lo, to] = await Promise.all([
+    getRow('professor_settings', uid).catch(() => null),
+    ownerRow('custom_exercises').catch(() => null),
+    ownerRow('templates').catch(() => null)
+  ]);
+  if (p) Object.assign(pro, { alertDays: p.alert_days || 4, seen: p.seen || {}, inviteCode: p.invite_code || '', inviteExp: Number(p.invite_exp) || 0 });
+  lib.items = (lo && lo.items) || [];
+  tpl.items = (to && to.items) || [];
 }
-const savePro = () => setDoc(doc(C.db, ...base(), 'pro'), clean(pro)).catch(e => C.toast('Não foi possível salvar.'));
-const saveLib = () => setDoc(doc(C.db, ...base(), 'library'), clean(lib)).catch(e => C.toast('Não foi possível salvar.'));
-const saveTpl = () => setDoc(doc(C.db, ...base(), 'templates'), clean(tpl)).catch(e => C.toast('Não foi possível salvar.'));
+const savePro = () => upsertRow('professor_settings', { user_id: C.me().uid, alert_days: pro.alertDays || 4, seen: clean(pro.seen || {}), invite_code: pro.inviteCode || null, invite_exp: pro.inviteExp || 0 }).catch(e => C.toast('Não foi possível salvar.'));
+const saveOwner = (table, items) => C.sb.from(table).upsert({ owner_id: C.me().uid, items: clean(items) }, { onConflict: 'owner_id' })
+  .then(({ error }) => { if (error) throw error }).catch(e => C.toast('Não foi possível salvar.'));
+const saveLib = () => saveOwner('custom_exercises', lib.items);
+const saveTpl = () => saveOwner('templates', tpl.items);
 
 /* ============ formulário de exercício (por tipo) ============ */
 const GROUPS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -220,7 +229,7 @@ let chatUn = null, msgs = [];
 export const stopChat = () => { if (chatUn) { try { chatUn() } catch { } chatUn = null } };
 export function onSheetClose() { stopChat(); stopIntervals() }
 export async function loadMsgs() {
-  const s = G(); try { const r = await getDocs(query(collection(C.db, 'users', s.uid, 'messages'), orderBy('at', 'desc'), limit(20))); s.msgs = r.docs.map(d => ({ id: d.id, ...d.data() })).reverse() } catch { s.msgs = [] }
+  const s = G(); try { s.msgs = await listMessages(s.uid, 20) } catch { s.msgs = [] }
 }
 export function unreadForStudent() { const s = G(), seen = (C.state().msgSeenAt || 0); return (s.msgs || []).filter(m => m.from !== C.me().uid && m.at > seen).length }
 function markSeen() { const s = G(), me = C.me(); if (s.self) { C.state().msgSeenAt = Date.now(); C.saveStateNow() } else { pro.seen = pro.seen || {}; pro.seen[s.uid] = Date.now(); savePro() } }
@@ -228,22 +237,25 @@ export function chatSheet() {
   const s = G(), me = C.me(); stopChat();
   C.openSheet(`<h2>Recados</h2><div class="chat" id="chatList"><div class="empty">Carregando…</div></div><form class="chatform" data-form="chatSend"><textarea id="chatIn" class="wide-input" rows="2" maxlength="1000" placeholder="Escreva um recado…"></textarea><button class="btn">Enviar</button></form><button class="btn ghost block" data-act="closeSheet">Fechar</button>`);
   markSeen();
-  chatUn = onSnapshot(query(collection(C.db, 'users', s.uid, 'messages'), orderBy('at', 'desc'), limit(50)), snap => {
-    msgs = snap.docs.map(d => ({ id: d.id, ...d.data() })).reverse(); s.msgs = msgs.slice(-20);
+  const paint = () => {
     const box = $('chatList'); if (!box) return;
     box.innerHTML = msgs.map(m => `<div class="bubble ${m.from === me.uid ? 'mine' : ''}"><div>${esc(m.text)}</div><small>${m.from === me.uid ? '' : esc(m.fromName || '') + ' · '}${new Date(m.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('') || '<div class="empty">Nenhum recado ainda. Escreva o primeiro.</div>';
     box.scrollTop = box.scrollHeight; markSeen();
-  }, () => { const b = $('chatList'); if (b) b.innerHTML = '<div class="empty">Não foi possível carregar os recados.</div>' });
+  };
+  listMessages(s.uid, 50).then(list => { msgs = list; s.msgs = msgs.slice(-20); paint() })
+    .catch(() => { const b = $('chatList'); if (b) b.innerHTML = '<div class="empty">Não foi possível carregar os recados.</div>' });
+  chatUn = watchMessages(s.uid, m => {
+    if (msgs.some(x => x.id === m.id)) return;
+    msgs = [...msgs, m].slice(-50); s.msgs = msgs.slice(-20); paint();
+  });
 }
 async function sendChat() {
   const t = ($('chatIn').value || '').trim(); if (!t) return; const s = G(), me = C.me(), at = Date.now(); $('chatIn').value = '';
   try {
-await setDoc(doc(collection(C.db, 'users', s.uid, 'messages')), {
-  from: me.uid,
-  fromName: me.name,
-  text: t.slice(0, 1000),
-  at
-});
+await insertRows('messages', [{
+  id: newId(), student_id: s.uid, from_id: me.uid,
+  from_name: me.name, body: t.slice(0, 1000), at_ms: at
+}]);
     if (s.self) { C.state().lastMsgAt = at; C.saveStateNow(); C.saveSummary() }
   } catch (e) { C.toast('Não foi possível enviar.') }
 }
@@ -251,15 +263,15 @@ await setDoc(doc(collection(C.db, 'users', s.uid, 'messages')), {
 /* ============ convite (link + QR) ============ */
 const inviteLink = code => location.origin + location.pathname.replace(/[^/]*$/, '') + '?convite=' + code;
 async function newInvite(old) {
-  const me = C.me(); if (old && pro.inviteCode) { try { await updateDoc(doc(C.db, 'invites', pro.inviteCode), { active: false }) } catch { } }
+  const me = C.me(); if (old && pro.inviteCode) { try { await C.sb.from('invites').update({ active: false }).eq('code', pro.inviteCode) } catch { } }
   const code = E.makeCode(), exp = Date.now() + 30 * 864e5;
-  await setDoc(doc(C.db, 'invites', code), { professorId: me.uid, professorName: me.name, active: true, createdAt: Date.now(), expiresAt: exp });
+  const { error } = await C.sb.from('invites').insert({ code, professor_id: me.uid, professor_name: me.name, active: true, expires_at: new Date(exp).toISOString() }); if (error) throw error;
   pro.inviteCode = code; pro.inviteExp = exp; await savePro(); return code;
 }
 export async function inviteSheet(renew) {
   C.openSheet('<h2>Convidar aluno</h2><div class="empty">Gerando link…</div>');
   let code = pro.inviteCode;
-  try { if (renew || !code || (pro.inviteExp || 0) < Date.now()) code = await newInvite(!!renew) } catch (e) { C.openSheet('<h2>Convidar aluno</h2><div class="empty">Não foi possível gerar o convite. Verifique as regras do Firestore.</div><button class="btn ghost block" data-act="closeSheet">Fechar</button>'); return }
+  try { if (renew || !code || (pro.inviteExp || 0) < Date.now()) code = await newInvite(!!renew) } catch (e) { C.openSheet('<h2>Convidar aluno</h2><div class="empty">Não foi possível gerar o convite. Verifique a conexão e as regras do Supabase.</div><button class="btn ghost block" data-act="closeSheet">Fechar</button>'); return }
   const link = inviteLink(code), days = Math.max(1, Math.round(((pro.inviteExp || 0) - Date.now()) / 864e5));
   C.openSheet(`<h2>Convidar aluno</h2><p class="muted" style="font-size:12.5px;line-height:1.55">O aluno abre o link, cria o próprio login e já entra na sua lista. Válido por mais ${days} dias.</p><div class="qrbox" id="qrBox"></div><input class="wide-input" id="invLink" readonly value="${esc(link)}" onclick="this.select()"><div class="footer-actions"><button class="btn small" data-act="inviteCopy">Copiar link</button><a class="btn small secondary" style="text-decoration:none;display:inline-block" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent('Entre no meu app de treino: ' + link)}">Enviar no WhatsApp</a></div><button class="btn danger block" data-act="inviteNew">Gerar novo link (o atual deixa de funcionar)</button><button class="btn ghost block" data-act="closeSheet">Fechar</button>`);
   E.qrSvg(link).then(svg => { const b = $('qrBox'); if (b && svg) b.innerHTML = svg });
@@ -268,7 +280,12 @@ export async function inviteSheet(renew) {
 /* ============ painel do professor ============ */
 export const sums = {};
 export async function loadSummaries(students) {
-  await Promise.all(students.map(async u => { try { const s = await getDoc(doc(C.db, 'users', u.uid, 'data', 'summary')); sums[u.uid] = s.exists() ? s.data() : null } catch { sums[u.uid] = null } }));
+  try {
+    const { data, error } = await C.sb.from('summaries').select('*').in('user_id', students.map(u => u.uid));
+    if (error) throw error;
+    const byId = {}; (data || []).forEach(r => { byId[r.user_id] = { lastDay: r.last_day, days: r.days || [], planned: r.planned || 0, pcts: r.pcts || [], msgAt: Number(r.msg_at) || 0, updatedAt: Number(r.updated_at_ms) || 0 } });
+    students.forEach(u => { sums[u.uid] = byId[u.uid] || null });
+  } catch { students.forEach(u => { sums[u.uid] = null }) }
 }
 export const alertDays = () => pro.alertDays || 4;
 export function metaOf(u) {
@@ -327,10 +344,10 @@ export const ACT = {
     const secs = actPre && actPre.secs && Math.round(actPre.secs / 60) === Math.round(min) ? actPre.secs : Math.round(min * 60);
     const a = { date: actPre && actPre.startISO && keyOf(new Date(actPre.startISO)) === day ? actPre.startISO : new Date(day + 'T12:00:00').toISOString(), day, type, min: min || '', km: km || '', secs, effort: $('aEff').value, notes: $('aNotes').value.trim(), kcal: E.kcalEstimate(type, min, kg), source: actPre ? 'arquivo' : 'manual' };
     if (actPre) { a.gain = actPre.gain || 0; a.track = actPre.track || [] }
-    const ref = doc(collection(C.db, 'users', s.uid, 'activities')); setDoc(ref, clean(a)).catch(() => C.toast('Não foi possível salvar na nuvem agora.'));
-    s.acts = [...(s.acts || []), { ...a, id: ref.id }]; C.saveSummary(); C.closeSheet(); renderCardio(); C.toast('Atividade salva!'); actPre = null;
+    a.id = newId(); insertRows('activities', [activityToRow(s.uid, clean(a))]).catch(() => C.toast('Não foi possível salvar na nuvem agora.'));
+    s.acts = [...(s.acts || []), a]; C.saveSummary(); C.closeSheet(); renderCardio(); C.toast('Atividade salva!'); actPre = null;
   },
-  actDel: d => { if (!confirm('Excluir esta atividade?')) return; const s = G(); deleteDoc(doc(C.db, 'users', s.uid, 'activities', d.id)).catch(() => { }); s.acts = (s.acts || []).filter(a => a.id !== d.id); C.saveSummary(); C.closeSheet(); renderCardio() },
+  actDel: d => { if (!confirm('Excluir esta atividade?')) return; const s = G(); deleteRow('activities', d.id).catch(() => { }); s.acts = (s.acts || []).filter(a => a.id !== d.id); C.saveSummary(); C.closeSheet(); renderCardio() },
   chatOpen: () => chatSheet(),
   inviteOpen: () => inviteSheet(false), inviteNew: () => { if (confirm('Gerar um novo link? O link atual deixará de funcionar.')) inviteSheet(true) },
   inviteCopy: () => { const v = $('invLink').value; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => C.toast('Link copiado!')).catch(() => { $('invLink').select(); C.toast('Selecione e copie o link.') }) },
