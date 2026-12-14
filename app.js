@@ -38,6 +38,25 @@ function markDayDone(day) {
 
 const WD = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 const WD_LABEL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+// Dia da semana vinculado à ficha: campo estruturado weekday (0=domingo …
+// 6=sábado) no JSON da ficha, independente do nome (ex.: "Treino A" na
+// segunda). weekday === null = sem dia fixo (respeitado mesmo se o nome
+// começar com um dia). Fichas antigas sem o campo caem no prefixo do nome
+// ("Terça · ..."), para continuarem funcionando sem edição.
+const weekdayFromName = name => { const n = normalize(name || ''); const i = WD.findIndex(w => n.startsWith(w)); return i >= 0 ? i : null };
+const dayWeekday = d => {
+  if (!d) return null;
+  if (Number.isInteger(d.weekday) && d.weekday >= 0 && d.weekday <= 6) return d.weekday;
+  if (d.weekday === null) return null;
+  return weekdayFromName(d.name);
+};
+// Rótulo da ficha com o dia vinculado: "Treino A · Segunda". Se o nome já
+// começa com o dia ("Terça · Peito"), não duplica.
+const planDayLabel = d => {
+  if (!d) return '';
+  const w = dayWeekday(d);
+  return w != null && weekdayFromName(d.name) !== w ? d.name + ' · ' + WD_LABEL[w] : d.name;
+};
 
 // Treino extra avulso: ficha virtual só da sessão de hoje. O rascunho fica em
 // drafts['extra:YYYY-MM-DD'] (exercícios em .extras) e nada é gravado em plans.
@@ -64,7 +83,7 @@ const TEMPLATE = {
   'Quinta · Costas/bíceps/ombro': [['Puxada alta aberta', '3', '8–12'], ['Remada baixa triângulo', '3', '8–12'], ['Puxada alta triângulo', '2', '10–12'], ['Remada cavalinho máquina', '2', '8–12'], ['Elevação lateral', '2', '12–15'], ['Peck deck invertido', '3', '12–15'], ['Rosca alternada', '3', '8–12'], ['Rosca martelo', '2', '10–12']],
   'Sábado · Opcional': [['Tríceps francês', '2', '10–12'], ['Tríceps corda', '2', '10–15'], ['Rosca direta barra W', '3', '8–12'], ['Rosca martelo', '2', '10–12'], ['Mesa flexora', '2', '10–15'], ['Panturrilha sentado', '3', '12–15']]
 };
-const templatePlan = () => ({ days: Object.entries(TEMPLATE).map(([name, l]) => ({ id: uid(), name, exercises: l.map(([n, s, r]) => ({ id: uid(), name: n, sets: s, reps: r, note: '', lib: '' })) })) });
+const templatePlan = () => ({ days: Object.entries(TEMPLATE).map(([name, l]) => ({ id: uid(), name, weekday: weekdayFromName(name), exercises: l.map(([n, s, r]) => ({ id: uid(), name: n, sets: s, reps: r, note: '', lib: '' })) })) });
 const freshState = () => ({ v: 3, weights: [], foods: [], foodDate: todayKey(), proteinGoal: 130, proteinLog: {}, recentFoods: [], drafts: {}, settings: { autoRest: true, rest: 90 }, mealsDone: {}, doneDays: {}, measures: [] });
 
 const errMsg = e => {
@@ -308,7 +327,14 @@ function lastPerf(name) { const k = normalize(name); for (let i = subj.sessions.
 function lastSet(name, s) { const p = lastPerf(name); if (!p || (p.en.type && p.en.type !== 'reps')) return null; const sd = p.en.setsData; if (sd && sd.length) { const r = sd[Math.min(s, sd.length - 1)]; return { kg: String(r.kg ?? ''), reps: String(r.reps ?? '') } } return { kg: String(p.en.load || ''), reps: String(p.en.reps || '') } }
 function maxLoadBefore(name) { const k = normalize(name); let m = 0; subj.sessions.forEach(s => s.entries.forEach(e => { if (normalize(e.exercise) === k) { const l = e.setsData && e.setsData.length ? Math.max(0, ...e.setsData.map(x => num(x.kg))) : num(e.load); if (l > m) m = l } })); return m }
 const est1RM = (kg, r) => r <= 1 ? kg : kg * (1 + r / 30);
-function suggestedDay() { const t = WD[new Date().getDay()]; return subj && subj.plan.days.find(d => normalize(d.name).startsWith(t)) || null }
+function suggestedDay() {
+  if (!subj) return null;
+  const t = new Date().getDay();
+  const cands = subj.plan.days.filter(d => dayWeekday(d) === t);
+  if (!cands.length) return null;
+  // Mais de uma ficha no mesmo dia: sugere a primeira ainda não concluída hoje.
+  return cands.find(d => { try { return !isDayDone(d) } catch { return true } }) || cands[0];
+}
 const proteinGoal = () => (subj.diet && subj.diet.goal) || S().proteinGoal || 130;
 function foodTotal() { if (S().foodDate !== todayKey()) { S().foodDate = todayKey(); S().foods = []; saveState() } return Math.round(S().foods.reduce((s, f) => s + Number(f.protein || 0), 0) * 10) / 10 }
 
@@ -335,13 +361,13 @@ function renderHome() {
   const extraDraft = S().drafts[extraSelToday()];
   if (!days.length) { if (me.role === 'solo') { $('heroTitle').textContent = 'Monte o seu treino.'; $('heroText').textContent = 'Crie os dias e exercícios, cole um treino que você já tem (WhatsApp, PDF, anotação) — ou monte um treino extra só para hoje.'; btn.textContent = 'Montar meu treino' } else { $('heroTitle').textContent = 'Aguardando seu treino.'; $('heroText').textContent = 'Seu professor ainda vai montar a sua ficha. Assim que ele publicar, ela aparece aqui. Enquanto isso, você pode montar um treino extra só para hoje.'; btn.textContent = '+ Treino extra de hoje'; btn.dataset.act = 'extraToday' } }
   else if (!sug) { $('heroTitle').textContent = 'Hoje não há sugestão no plano.'; $('heroText').textContent = 'Descanse, escolha qualquer treino do plano para fazer hoje ou monte um treino extra avulso.'; btn.textContent = 'Escolher treino do plano' }
-  else if (isDayDone(sug)) { $('heroTitle').textContent = 'Sugestão de hoje concluída.'; $('heroText').textContent = 'Boa! Você já fez “' + sug.name + '” hoje. Pode descansar, escolher outro treino do plano ou montar um extra.'; btn.textContent = 'Ver treinos' }
-  else { const prog = S().drafts[sug.id] && S().drafts[sug.id].startedAt; $('heroTitle').textContent = sug.name.split(' · ')[1] || sug.name; $('heroText').textContent = 'Sugestão para hoje: ' + sug.name + ' · ' + sug.exercises.length + ' exercícios. O dia no nome é só uma sugestão — você pode fazer qualquer treino do plano hoje.' + (prog ? ' Você já começou — continue de onde parou.' : ''); btn.textContent = prog ? 'Continuar treino' : 'Fazer este treino' }
+  else if (isDayDone(sug)) { $('heroTitle').textContent = 'Sugestão de hoje concluída.'; $('heroText').textContent = 'Boa! Você já fez “' + planDayLabel(sug) + '” hoje. Pode descansar, escolher outro treino do plano ou montar um extra.'; btn.textContent = 'Ver treinos' }
+  else { const prog = S().drafts[sug.id] && S().drafts[sug.id].startedAt; $('heroTitle').textContent = sug.name; $('heroText').textContent = 'Sugestão para hoje: ' + planDayLabel(sug) + ' · ' + sug.exercises.length + ' exercícios. O dia vinculado é só uma sugestão — você pode fazer qualquer treino do plano hoje.' + (prog ? ' Você já começou — continue de onde parou.' : ''); btn.textContent = prog ? 'Continuar treino' : 'Fazer este treino' }
   if (days.length || me.role === 'solo') btn.dataset.act = 'startToday';
   const lg = readLegacy();
   $('legacyBox').innerHTML = lg ? `<div class="card stack banner"><p><b>Encontramos dados antigos neste aparelho</b> (${(lg.sessions || []).length} treinos). Quer trazer o histórico para a sua conta?</p><div class="footer-actions"><button class="btn small" data-act="importLegacy">Importar histórico</button><button class="btn small ghost" data-act="skipLegacy">Agora não</button></div></div>` : '';
   const un = F.unreadForStudent();
-  $('homeExtra').innerHTML = `<div class="card stack"><h3 class="section-title">Treinar hoje, do seu jeito</h3><p class="muted" style="font-size:13px;line-height:1.6">O dia no nome da ficha é só uma sugestão. Faça qualquer treino do plano hoje — ou monte um extra avulso, que conta para a evolução sem mudar o plano.</p><div class="footer-actions">${days.length ? '<button class="btn small secondary" data-act="choosePlan">Escolher treino do plano</button>' : ''}<button class="btn small" data-act="extraToday">${extraDraft ? 'Continuar treino extra de hoje' : '+ Treino extra de hoje'}</button></div></div>`
+  $('homeExtra').innerHTML = `<div class="card stack"><h3 class="section-title">Treinar hoje, do seu jeito</h3><p class="muted" style="font-size:13px;line-height:1.6">O dia vinculado à ficha é só uma sugestão. Faça qualquer treino do plano hoje — ou monte um extra avulso, que conta para a evolução sem mudar o plano.</p><div class="footer-actions">${days.length ? '<button class="btn small secondary" data-act="choosePlan">Escolher treino do plano</button>' : ''}<button class="btn small" data-act="extraToday">${extraDraft ? 'Continuar treino extra de hoje' : '+ Treino extra de hoje'}</button></div></div>`
     + (me.role === 'aluno' && me.professorId ? `<button class="urow" data-act="chatOpen"><div class="avatar">R</div><div class="uinfo"><strong>Recados do professor</strong><small>${un ? un + ' mensagem' + (un > 1 ? 's novas' : ' nova') : 'Toque para conversar'}</small></div>${un ? `<span class="badge">${un}</span>` : ic('chevron', 18)}</button>` : '');
   const mon = mondayOf(new Date()), days_ = sessionDays(), L = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
   $('weekStrip').innerHTML = L.map((l, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); const k = keyOf(d); return `<div class="wd ${days_[k] ? 'on' : ''} ${k === tk ? 'today' : ''}">${l}<i></i></div>` }).join('');
@@ -383,13 +409,13 @@ function renderWorkouts() {
   $('wTitle').textContent = self ? 'Meus treinos' : 'Treinos do aluno'; $('wEyebrow').textContent = self ? 'Planejamento' : 'Ficha do aluno';
   $('wSub').textContent = extra
     ? 'Treino extra avulso de hoje: monte na hora, registre as cargas e conclua. Conta para a evolução e não muda o seu plano.'
-    : self ? (edit ? 'Monte a sua ficha e marque cada série ao terminar — o descanso começa sozinho. O dia no nome é só uma sugestão: faça qualquer treino hoje.' : 'Marque cada série ao terminar — o descanso começa sozinho. O dia no nome é só uma sugestão: faça qualquer treino hoje.') : 'Monte a ficha. O aluno vê as alterações na hora.';
+    : self ? (edit ? 'Monte a sua ficha e marque cada série ao terminar — o descanso começa sozinho. O dia vinculado é só uma sugestão: faça qualquer treino hoje.' : 'Marque cada série ao terminar — o descanso começa sozinho. O dia vinculado é só uma sugestão: faça qualquer treino hoje.') : 'Monte a ficha. O aluno vê as alterações na hora.';
   const extraDraft = self ? S().drafts[extraSelToday()] : null;
-  $('workoutPills').innerHTML = days.map(d => `<button class="pill ${d.id === sel ? 'active' : ''}" data-act="selDay" data-id="${d.id}">${esc(d.name)}</button>`).join('')
+  $('workoutPills').innerHTML = days.map(d => `<button class="pill ${d.id === sel ? 'active' : ''}" data-act="selDay" data-id="${d.id}">${esc(planDayLabel(d))}</button>`).join('')
     + (self && extraDraft ? `<button class="pill ${extra ? 'active' : ''}" data-act="selDay" data-id="${extraSelToday()}">${esc(extraDraft.extraName || defaultExtraName())}</button>` : '')
     + (edit && !extra ? `<button class="pill" data-act="newDay">＋ Novo dia</button>` : '')
     + (self && !extraDraft ? `<button class="pill" data-act="extraToday">＋ Treino extra de hoje</button>` : '');
-  $('workoutHeading').textContent = day ? day.name : 'Treino'; $('wTools').classList.toggle('hidden', !edit || extra);
+  $('workoutHeading').textContent = day ? planDayLabel(day) : 'Treino'; $('wTools').classList.toggle('hidden', !edit || extra);
   const addBtn = $('addExBtn');
   addBtn.classList.toggle('hidden', !day || (!edit && !extra));
   addBtn.dataset.act = extra ? 'extraAdd' : 'addExMenu';
@@ -526,7 +552,16 @@ function renderPick() {
   const r = (q ? searchDB(q, false) : X.DB).slice(0, 20);
   box.innerHTML = mineHTML + (r.map(e => `<div class="pick-row"><div class="pth">${demoHTML(e, 'sm')}</div><div><strong>${esc(exName(e))}</strong><small>${esc(e.primaryMuscles.map(mus).join(', '))} · ${esc(eqp(e.equipment))}</small></div><button class="btn small" data-act="usePick" data-id="${esc(e.id)}">${pick.mode !== 'swap' ? 'Adicionar' : 'Usar'}</button></div>`).join('') || '<div class="empty">Nenhum resultado. Tente outro termo.</div>');
 }
-function dayForm(title, val, act) { openSheet(`<h2>${title}</h2><div class="field"><label>NOME DO DIA</label><input id="dName" class="wide-input" value="${esc(val)}" placeholder="Ex.: Segunda · Peito e tríceps"></div><button class="btn block" data-act="${act}">Salvar</button>`); setTimeout(() => { const i = $('dName'); if (i) { i.focus(); i.select() } }, 60) }
+// Formulário da ficha: nome livre (ex.: "Treino A") + dia da semana vinculado.
+// wd: 'auto' (pelo nome), 'none' (sem dia fixo) ou 0-6. Sem wd = treino extra,
+// que não tem vínculo (só renomeia).
+function dayForm(title, val, act, wd) {
+  const opts = wd === undefined ? '' : `<div class="field"><label>DIA DA SEMANA VINCULADO</label><select id="dWeekday" class="sel"><option value="auto" ${wd === 'auto' ? 'selected' : ''}>Automático pelo nome</option><option value="none" ${wd === 'none' ? 'selected' : ''}>Sem dia fixo</option>${[1, 2, 3, 4, 5, 6, 0].map(i => `<option value="${i}" ${wd === i ? 'selected' : ''}>${WD_LABEL[i]}</option>`).join('')}</select><p class="muted" style="font-size:12px;line-height:1.5;margin-top:7px">É esse dia que faz a ficha ser a sugestão do aluno (ex.: “Treino A” toda segunda). O nome pode ser qualquer um — e a sugestão nunca trava: dá para fazer qualquer treino em qualquer dia.</p></div>`;
+  openSheet(`<h2>${title}</h2><div class="field"><label>NOME DO TREINO</label><input id="dName" class="wide-input" value="${esc(val)}" placeholder="Ex.: Treino A · Peito e tríceps"></div>${opts}<button class="btn block" data-act="${act}">Salvar</button>`);
+  setTimeout(() => { const i = $('dName'); if (i) { i.focus(); i.select() } }, 60);
+}
+// Lê o seletor: 'auto' resolve pelo nome, 'none' vira null, número vira 0-6.
+const readWeekday = name => { const el = $('dWeekday'); if (!el) return undefined; return el.value === 'auto' ? weekdayFromName(name) : el.value === 'none' ? null : +el.value };
 
 /* ---- detalhe do exercício (biblioteca) ---- */
 let trCache = {}; try { trCache = JSON.parse(localStorage.getItem('aresTr') || '{}') } catch { }
@@ -755,13 +790,13 @@ const ACT = {
   },
   studentFilter: d => { studentFilter = d.f; renderStudents() },
   selDay: d => { sel = d.id; renderWorkouts() },
-  newDay: () => dayForm('Novo dia de treino', '', 'saveNewDay'),
-  saveNewDay: () => { const n = $('dName').value.trim(); if (!n) return; const day = { id: uid(), name: n, exercises: [] }; subj.plan.days.push(day); sel = day.id; savePlan(); closeSheet(); renderWorkouts() },
+  newDay: () => dayForm('Novo dia de treino', '', 'saveNewDay', 'auto'),
+  saveNewDay: () => { const n = $('dName').value.trim(); if (!n) return; const day = { id: uid(), name: n, weekday: readWeekday(n), exercises: [] }; subj.plan.days.push(day); sel = day.id; savePlan(); closeSheet(); renderWorkouts() },
   dayMenu: () => isExtraDay()
     ? openSheet(`<h2>${esc(curDay().name)}</h2><p class="muted" style="font-size:12.5px;line-height:1.55">Treino extra avulso de hoje. Ele não faz parte do plano e some depois de concluído ou descartado.</p><button class="menu-btn" data-act="renameDay">Renomear este treino extra</button><button class="menu-btn" data-act="delDay" style="color:var(--mut)">Descartar treino extra</button>`)
-    : openSheet(`<h2>${esc(curDay().name)}</h2><button class="menu-btn" data-act="renameDay">Renomear este dia</button><button class="menu-btn" data-act="newDay">Novo dia de treino</button><button class="menu-btn" data-act="delDay" style="color:var(--mut)">Excluir este dia</button>`),
-  renameDay: () => dayForm(isExtraDay() ? 'Renomear treino extra' : 'Renomear dia', curDay().name, 'saveRename'),
-  saveRename: () => { const n = $('dName').value.trim(); if (n) { if (isExtraDay()) { draftOf().extraName = n; saveState() } else { curDay().name = n; savePlan() } } closeSheet(); renderWorkouts() },
+    : openSheet(`<h2>${esc(planDayLabel(curDay()))}</h2><button class="menu-btn" data-act="renameDay">Renomear e vincular dia da semana</button><button class="menu-btn" data-act="newDay">Novo dia de treino</button><button class="menu-btn" data-act="delDay" style="color:var(--mut)">Excluir este dia</button>`),
+  renameDay: () => isExtraDay() ? dayForm('Renomear treino extra', curDay().name, 'saveRename') : dayForm('Editar ficha', curDay().name, 'saveRename', Number.isInteger(curDay().weekday) ? curDay().weekday : curDay().weekday === null ? 'none' : 'auto'),
+  saveRename: () => { const n = $('dName').value.trim(); if (n) { if (isExtraDay()) { draftOf().extraName = n; saveState() } else { curDay().name = n; curDay().weekday = readWeekday(n); savePlan() } } closeSheet(); renderWorkouts() },
   delDay: () => {
     if (isExtraDay()) { if (!confirm('Descartar o treino extra de hoje? O plano não é alterado.')) return; delete S().drafts[sel]; sel = null; setSelDefault(); saveStateNow(); closeSheet(); renderWorkouts(); return }
     if (!confirm('Excluir "' + curDay().name + '" e todos os seus exercícios? O histórico do aluno é mantido.')) return; subj.plan.days = subj.plan.days.filter(d => d.id !== sel); sel = null; setSelDefault(); savePlan(); closeSheet(); renderWorkouts()

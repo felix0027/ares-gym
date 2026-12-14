@@ -92,6 +92,12 @@ export function customDetail(src) {
 
 /* ============ modelos (copiar treino/dieta entre alunos) ============ */
 const reId = d => ({ ...d, id: uid(), exercises: (d.exercises || []).map(e => ({ ...e, id: uid() })) });
+// Dia da semana pelo prefixo do nome ("Terça · ..." -> 2), para fichas
+// importadas/modelos antigos ganharem o vínculo estruturado weekday.
+// reId preserva weekday via spread; modelo sem o campo continua valendo
+// pelo nome (fallback no app.js).
+const WD_NAMES = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+const weekdayFromName = name => { const n = normalize(name || ''); const i = WD_NAMES.findIndex(w => n.startsWith(w)); return i >= 0 ? i : null };
 export function tplSheet(kind) {
   const s = G(), isDiet = kind === 'diet', items = tpl.items.filter(t => isDiet ? t.kind === 'diet' : t.kind !== 'diet');
   C.openSheet(`<h2>Modelos de ${isDiet ? 'dieta' : 'treino'}</h2><p class="muted" style="font-size:12.5px;line-height:1.55">Salve o que você montou e aplique em qualquer aluno depois. Abra outro aluno e toque em “Modelos”.</p>
@@ -143,7 +149,7 @@ export function abcdSheet() {
 }
 function abcdDay(letter) {
   const d = ABCD.find(x => x.letter === letter); if (!d) return null;
-  return { id: uid(), name: d.name, color: d.color, exercises: d.map.map(([name, type, p]) => ({ id: uid(), name, type, ...E.defaultsFor(type), ...p, note: '', lib: '', group: '', video: '', howto: '' })) };
+  return { id: uid(), name: d.name, weekday: null, color: d.color, exercises: d.map.map(([name, type, p]) => ({ id: uid(), name, type, ...E.defaultsFor(type), ...p, note: '', lib: '', group: '', video: '', howto: '' })) };
 }
 function abcdView(letter) {
   const d = ABCD.find(x => x.letter === letter); if (!d) return;
@@ -330,7 +336,7 @@ export const ACT = {
   pasteParse: () => { const t = $('pasteTxt').value; if (!t.trim()) { alert('Cole o texto do treino.'); return } pasted = E.parseWorkoutText(t); pastePreview() },
   pasteApply: () => {
     if (!pasted) return; const s = G(); let first = null;
-    pasted.days.forEach(d => { const day = { id: uid(), name: d.name, exercises: d.exercises.map(e => ({ id: uid(), lib: '', group: '', video: '', howto: '', ...e })) }; s.plan.days.push(day); if (!first) first = day.id });
+    pasted.days.forEach(d => { const day = { id: uid(), name: d.name, weekday: weekdayFromName(d.name), exercises: d.exercises.map(e => ({ id: uid(), lib: '', group: '', video: '', howto: '', ...e })) }; s.plan.days.push(day); if (!first) first = day.id });
     C.setSel(first); C.savePlan(); C.closeSheet(); C.rerender(); C.toast('Treino importado! Confira os exercícios.'); pasted = null;
   },
   ivStart: d => ivStart(d.eid), ivToggle: () => { IV.paused = !IV.paused; if (IV.paused) IV.left = Math.max(0, Math.ceil((IV.end - Date.now()) / 1000)); else IV.end = Date.now() + IV.left * 1000; if ($('ivToggle')) $('ivToggle').textContent = IV.paused ? 'Continuar' : 'Pausar' },
