@@ -128,3 +128,10 @@ create policy subscriptions_delete on public.subscriptions
     payee_id = auth.uid()
     and public.my_role() in ('admin', 'professor')
   );
+
+-- Grants explícitos (reforço de segurança): a RLS é a barreira principal,
+-- mas anon/public não precisam de acesso nenhum à tabela.
+revoke all on table public.subscriptions from public, anon;
+grant select, insert, update, delete on table public.subscriptions to authenticated;
+grant all on table public.subscriptions to service_role;
+revoke execute on function public.validate_subscription() from public, anon, authenticated;

@@ -324,6 +324,44 @@ Privacidade das fotos:
 - O arquivo é idempotente: rodar de novo não apaga fotos nem dietas.
 
 
+## 10. Reforços de segurança (rodar o `security.sql` + republicar a função)
+
+A auditoria de segurança de 14 dez 2026 gerou correções no código
+(escape de IDs/XSS, cabeçalhos na Cloudflare, versões fixadas, senha
+mínima de 8, convite de uso único). Para ativar a parte do banco:
+
+1. No Dashboard do Supabase, abra **SQL Editor** e crie uma **New query**
+   na área **PRIVATE** (não a de Logs).
+2. Baixe o arquivo `supabase/security.sql` do repositório, abra no bloco
+   de notas (sem tradução automática), copie tudo, cole e clique em
+   **Run**. Esperado: **Success. No rows returned**. O arquivo é
+   idempotente e não apaga dados.
+3. Republique a Edge Function `create-user` (passo 5), porque a senha
+   provisória mínima subiu para 8 caracteres nela também. Contas já
+   existentes não são afetadas.
+4. No Dashboard, confira em **Authentication → Rate Limits** os limites
+   de cadastro/login/recuperação e, se o plano permitir, a política de
+   senha (mínimo 8) e proteção contra senhas vazadas.
+
+O que muda com isso:
+
+- Link de convite vira **uso único** e os novos valem **7 dias**. Depois
+  que um aluno se cadastra, o mesmo link não serve para outra pessoa.
+  Sem rodar o SQL, o convite continua reutilizável até expirar.
+- A tabela de mensalidade ganha grants explícitos (anon/public sem
+  acesso; a RLS continua mandando).
+- O site passa a enviar cabeçalhos de segurança pela Cloudflare
+  (arquivo `_headers`). A CSP entra em modo **Report-Only** primeiro:
+  depois de conferir no console do navegador que não há violações
+  legítimas, troque `Content-Security-Policy-Report-Only` por
+  `Content-Security-Policy` no `_headers` para ativar.
+
+Próximo passo documentado (não implementado nesta rodada): o bloqueio
+por mensalidade hoje é só na tela do app. Fechar isso no banco
+(enforcement nas policies) exige testar papel por papel para não
+bloquear admin/professor/pagante indevidamente.
+
+
 ---
 
 ## Deu errado, e agora? (troubleshooting)
@@ -337,7 +375,7 @@ Privacidade das fotos:
 | Criar professor/aluno/solo dá erro 404 ou “function not found” | Edge Function não publicada ou com nome diferente | Publique com o nome exato `create-user` (passo 5) |
 | Criar professor/aluno/solo dá 401/403 | Sessão expirada, ou quem está logado não é admin/professor ativo | Saia e entre de novo com admin/professor; confira se a conta não está desativada |
 | Criar usuário dá 409 / “já cadastrado” | E-mail ou usuário já existe | Use outro usuário/e-mail; confira em Authentication → Users se não sobrou um usuário de teste |
-| Convite recusado | Código errado, convite desativado ou vencido (30 dias), ou professor desativado | Gere um convite novo pelo professor e use o link completo, sem cortar o `?convite=...` |
+| Convite recusado | Código errado, convite desativado, vencido (7 dias) ou já utilizado (uso único), ou professor desativado | Gere um convite novo pelo professor e use o link completo, sem cortar o `?convite=...` |
 | Criar aluno solo dá erro de papel inválido | Edge Function `create-user` ainda na versão antiga | Republique o `index.ts` atualizado (passo 5) e tente de novo |
 | `new row violates row-level security policy` | A regra do banco barrou a gravação: papel errado, convite inválido, solo desligado ou tentando gravar no nome de outro | Confira o papel de quem está logado e o caso (convite/solo). Não “resolva” desligando a RLS — ela é a proteção dos dados |
 | Link de redefinir senha abre página errada / erro de redirect | Site URL / Redirect URLs não configuradas | Refaça o passo 3.2, incluindo o `/**` no fim da Redirect URL |

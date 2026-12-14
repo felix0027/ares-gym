@@ -1,0 +1,17 @@
+# Cabeçalhos de segurança — Cloudflare Workers Static Assets / Pages.
+# O GitHub Pages ignora este arquivo (sem efeito lá).
+#
+# A CSP entra primeiro em modo Report-Only: o navegador só registra
+# violações no console, sem bloquear nada. Depois de conferir no site
+# publicado que não há violações legítimas (login, biblioteca, fotos,
+# vídeos, Realtime), troque "Content-Security-Policy-Report-Only" por
+# "Content-Security-Policy" para ativar de verdade.
+# 'unsafe-inline' em script-src ainda é necessário pelos scripts inline
+# do index.html e handlers inline; remover isso é o próximo passo.
+/*
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://raw.githubusercontent.com https://img.youtube.com https://*.supabase.co; media-src 'self' blob: https:; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://raw.githubusercontent.com https://cdn.jsdelivr.net; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin

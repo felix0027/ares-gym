@@ -2,7 +2,7 @@
 // Mantém os formatos em memória que o app já usava com o Firestore:
 // perfil { uid, name, email, role, active, professorId, createdAt(ms) },
 // plan { days }, diet { meals, goal, guidance }, state { ... }, etc.
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 
 let supabaseConfig = {}, CFG_ERR = '';
 try {
