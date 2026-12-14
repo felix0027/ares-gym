@@ -49,7 +49,7 @@ create table if not exists public.invites (
   professor_name text,
   active         boolean not null default true,
   created_at     timestamptz not null default now(),
-  expires_at     timestamptz default (now() + interval '30 days')
+  expires_at     timestamptz default (now() + make_interval(days => 30))
 );
 
 create table if not exists public.plans (
