@@ -1,0 +1,11 @@
+# Arquivos do repositório que NÃO devem virar assets públicos na Cloudflare.
+# O app publicado é só HTML/CSS/JS estático; backend fica no Supabase.
+.git/**
+node_modules/**
+supabase/**
+*.md
+wrangler.jsonc
+wrangler.json
+wrangler.toml
+.assetsignore
+firebase-config.js

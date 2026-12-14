@@ -1,0 +1,10 @@
+{
+  // ARES GYM — Cloudflare Workers Static Assets
+  // App estático puro na raiz do repositório; backend continua no Supabase.
+  "name": "ares-gym",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "single-page-application"
+  }
+}
