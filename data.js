@@ -200,3 +200,31 @@ export async function deleteSubscription(userId) {
   const { error } = await sb.from('subscriptions').delete().eq('user_id', userId);
   if (error) throw error;
 }
+
+/* ============ fotos de progresso (Storage privado) ============ */
+// Bucket progress-photos, pasta por usuário. Sem o photos.sql rodado,
+// listPhotos devolve ready=false e o app mostra o aviso de ativação.
+const PHOTOS_BUCKET = 'progress-photos';
+const bucketMissing = e => e && (/bucket not found/i.test(String(e.message || '')) || e.statusCode === '404' || e.status === 404);
+
+export async function listPhotos(userId) {
+  const { data, error } = await sb.storage.from(PHOTOS_BUCKET).list(userId, { limit: 200, sortBy: { column: 'name', order: 'desc' } });
+  if (error) { if (bucketMissing(error)) return { files: [], ready: false }; throw error; }
+  return { files: (data || []).filter(o => o && o.name && o.id), ready: true };
+}
+export async function signedPhotoUrls(paths) {
+  if (!paths.length) return {};
+  const { data, error } = await sb.storage.from(PHOTOS_BUCKET).createSignedUrls(paths, 3600);
+  if (error) throw error;
+  const out = {};
+  (data || []).forEach(r => { if (r.signedUrl) out[r.path] = r.signedUrl });
+  return out;
+}
+export async function uploadPhoto(path, blob) {
+  const { error } = await sb.storage.from(PHOTOS_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw error;
+}
+export async function deletePhoto(path) {
+  const { error } = await sb.storage.from(PHOTOS_BUCKET).remove([path]);
+  if (error) throw error;
+}

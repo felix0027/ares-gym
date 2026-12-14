@@ -4,6 +4,7 @@ import { $, esc, num, fmt, pad, keyOf, todayKey, parseKey, mondayOf, normalize, 
 import * as E from './extras.js';
 import * as F from './features.js';
 import * as EV from './evolution.js';
+import * as F3 from './fase3.js';
 
 window.__ares = 1;
 // cliente Supabase e configuração vivem em data.js / supabase-config.js
@@ -271,10 +272,10 @@ function watch(table, id, apply) {
 function stopSubject() { unsubs.forEach(u => { try { u() } catch { } }); unsubs = [] }
 async function openSubject(id, profile, self) {
   stopSubject(); stopAllTimers();
-  subj = { uid: id, profile, self, canEdit: !self || (me && me.role === 'solo'), acts: [], msgs: [], plan: { days: [] }, diet: { meals: [], goal: 0, guidance: '' }, state: freshState(), sessions: [] };
+  subj = { uid: id, profile, self, canEdit: !self || (me && me.role === 'solo'), acts: [], msgs: [], plan: { days: [] }, diet: { meals: [], goal: 0, guidance: '', macros: {} }, state: freshState(), sessions: [] };
   await Promise.all([
     watch('plans', id, row => { subj.plan = { days: ((row && row.days) || []).map(d => ({ ...d, exercises: d.exercises || [] })) } }),
-    watch('diets', id, row => { subj.diet = { meals: [], goal: 0, guidance: '', ...(row ? { meals: row.meals || [], goal: Number(row.goal) || 0, guidance: row.guidance || '' } : {}) } }),
+    watch('diets', id, row => { subj.diet = { meals: [], goal: 0, guidance: '', macros: {}, ...(row ? { meals: row.meals || [], goal: Number(row.goal) || 0, guidance: row.guidance || '', macros: row.macros || {} } : {}) } }),
     (async () => {
       try {
         const row = await getRow('user_state', id), st = row && row.state;
@@ -352,7 +353,12 @@ function saveSummary() {
   upsertRow('summaries', { user_id: subj.uid, last_day: days[days.length - 1] || '', days, planned: Math.min(7, subj.plan.days.length), pcts, msg_at: S().lastMsgAt || 0, updated_at_ms: Date.now() }).catch(() => { });
 }
 const savePlan = () => upsertRow('plans', { user_id: subj.uid, days: clean(subj.plan).days }).catch(e => toast(errMsg(e)));
-const saveDiet = () => { const d = clean(subj.diet); return upsertRow('diets', { user_id: subj.uid, meals: d.meals || [], goal: d.goal || 0, guidance: d.guidance || '' }).catch(e => toast(errMsg(e))) };
+const saveDiet = async () => { const d = clean(subj.diet), base = { user_id: subj.uid, meals: d.meals || [], goal: d.goal || 0, guidance: d.guidance || '' };
+  try { await upsertRow('diets', { ...base, macros: d.macros || {} }) }
+  catch (e) { // coluna macros ainda não existe (photos.sql não rodado): salva sem ela
+    if (e && (e.code === 'PGRST204' || e.code === '42703' || /macros/.test(String(e.message || '')))) { try { await upsertRow('diets', base); toast('Dieta salva. Rode o photos.sql para guardar as metas de macros.') } catch (e2) { toast(errMsg(e2)) } }
+    else toast(errMsg(e));
+  } };
 
 /* ============ início (aluno) ============ */
 function readLegacy() { try { if (localStorage.getItem('aresLegacyDone')) return null; const x = JSON.parse(localStorage.getItem('aresGymDataV1')); return x && ((x.sessions && x.sessions.length) || (x.weights && x.weights.length)) ? x : null } catch { return null } }
@@ -632,13 +638,19 @@ async function importData(x) {
 
 /* ============ dieta ============ */
 const mealsSorted = () => subj.diet.meals.slice().sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99')));
+const MACROS = [['kcal', 'kcal', ''], ['protein', 'proteína', 'g'], ['carbs', 'carboidrato', 'g'], ['fat', 'gordura', 'g']];
+const mealMacros = m => { const x = (m && m.macros) || {}; return { kcal: num(x.kcal), protein: num(x.protein), carbs: num(x.carbs), fat: num(x.fat) } };
+const macrosTxt = x => MACROS.filter(([k]) => x[k] > 0).map(([k, l, u]) => fmt(x[k], 0) + (u ? ' ' + u : '') + ' ' + l).join(' · ');
+const sumMacros = list => list.reduce((t, m) => { const x = mealMacros(m); MACROS.forEach(([k]) => { t[k] += x[k] }); return t }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 function renderDiet() {
   const self = subj.self, edit = subj.canEdit, D = subj.diet, tk = todayKey(), done = (S().mealsDone && S().mealsDone[tk]) || [];
   $('dTitle').textContent = self ? 'Minha dieta' : 'Dieta do aluno'; $('dEyebrow').textContent = self ? 'Combustível para treinar' : 'Plano alimentar';
-  $('dSub').textContent = self ? (edit ? 'Monte suas refeições e registre a proteína do dia.' : 'Siga as refeições do seu professor e registre a proteína do dia.') : 'Monte as refeições e a meta. O aluno vê na hora.';
+  $('dSub').textContent = self ? (edit ? 'Monte suas refeições, macros e registre a proteína do dia.' : 'Siga as refeições do seu professor, marque as feitas e registre a proteína do dia.') : 'Monte as refeições, macros e metas. O aluno vê na hora.';
   let h = edit ? `<div class="footer-actions"><button class="btn small secondary" data-act="addMeal">+ Refeição</button><button class="btn small ghost" data-act="dietGoal">Meta e orientações</button><button class="btn small ghost" data-act="tplOpen" data-k="diet">Modelos</button></div>` : '';
-  if (D.guidance || D.goal) h += `<div class="card stack"><div class="eyebrow">${self && edit ? 'ORIENTAÇÕES' : 'ORIENTAÇÕES DO PROFESSOR'}</div>${D.goal ? `<div style="font-size:15px;font-weight:700">Meta de proteína: ${fmt(D.goal, 0)} g por dia</div>` : ''}${D.guidance ? `<p style="font-size:13.5px;line-height:1.65;white-space:pre-wrap">${esc(D.guidance)}</p>` : ''}</div>`;
-  h += mealsSorted().map(m => `<div class="card mealcard ${self && done.includes(m.id) ? 'done' : ''}"><div class="top"><div><div class="mtime">${esc(m.time || '')}</div><h3>${esc(m.name)}</h3></div><div style="display:flex;gap:8px;align-items:center">${self ? `<button class="btn small ${done.includes(m.id) ? 'secondary' : ''}" data-act="mealDone" data-id="${m.id}">${done.includes(m.id) ? 'Feita ✓' : 'Marcar feita'}</button>` : ''}${edit ? `<div class="minirow"><button data-act="editMeal" data-id="${m.id}" aria-label="Editar">✎</button><button data-act="delMeal" data-id="${m.id}" aria-label="Remover">×</button></div>` : ''}</div></div><ul>${(m.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</div>`).join('');
+  const planned = sumMacros(D.meals), doneMacros = sumMacros(D.meals.filter(m => done.includes(m.id))), goals = D.macros || {};
+  const goalParts = [D.goal ? fmt(D.goal, 0) + ' g proteína' : '', num(goals.kcal) ? fmt(num(goals.kcal), 0) + ' kcal' : '', num(goals.carbs) ? fmt(num(goals.carbs), 0) + ' g carboidrato' : '', num(goals.fat) ? fmt(num(goals.fat), 0) + ' g gordura' : ''].filter(Boolean);
+  if (D.guidance || goalParts.length || macrosTxt(planned)) h += `<div class="card stack"><div class="eyebrow">${self && edit ? 'METAS E ORIENTAÇÕES' : 'METAS E ORIENTAÇÕES DO PROFESSOR'}</div>${goalParts.length ? `<div style="font-size:15px;font-weight:700">Meta do dia: ${goalParts.join(' · ')}</div>` : ''}${macrosTxt(planned) ? `<div class="muted" style="font-size:13px;line-height:1.6">Planejado nas refeições: <b style="color:var(--text)">${macrosTxt(planned)}</b>${self && macrosTxt(doneMacros) ? `<br>Já marcado como feito hoje: <b style="color:var(--text)">${macrosTxt(doneMacros)}</b>` : ''}</div>` : ''}${D.guidance ? `<p style="font-size:13.5px;line-height:1.65;white-space:pre-wrap">${esc(D.guidance)}</p>` : ''}</div>`;
+  h += mealsSorted().map(m => `<div class="card mealcard ${self && done.includes(m.id) ? 'done' : ''}"><div class="top"><div><div class="mtime">${esc(m.time || '')}</div><h3>${esc(m.name)}</h3></div><div style="display:flex;gap:8px;align-items:center">${self ? `<button class="btn small ${done.includes(m.id) ? 'secondary' : ''}" data-act="mealDone" data-id="${m.id}">${done.includes(m.id) ? 'Feita ✓' : 'Marcar feita'}</button>` : ''}${edit ? `<div class="minirow"><button data-act="editMeal" data-id="${m.id}" aria-label="Editar">✎</button><button data-act="delMeal" data-id="${m.id}" aria-label="Remover">×</button></div>` : ''}</div></div><ul>${(m.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul>${macrosTxt(mealMacros(m)) ? `<div class="note">${macrosTxt(mealMacros(m))}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</div>`).join('');
   if (!D.meals.length) h += `<div class="empty">${edit ? 'Nenhuma refeição cadastrada. Toque em “+ Refeição” ou use um modelo.' : 'Seu professor ainda não montou a sua dieta.'}</div>`;
   if (!self) { const pr = (S().proteinLog && S().proteinLog[tk]) || 0; h += `<div class="card stack"><h3 class="section-title">Registro do aluno hoje</h3><div class="muted" style="font-size:13px;line-height:1.6">Proteína registrada: <b style="color:var(--text)">${fmt(pr)} g</b> de ${fmt(proteinGoal(), 0)} g · Refeições marcadas: <b style="color:var(--text)">${done.length}</b> de ${D.meals.length}</div></div>` }
   $('dietPlan').innerHTML = h; $('dietTracker').classList.toggle('hidden', !self); if (self) renderTracker();
@@ -653,7 +665,7 @@ function renderTracker() {
 }
 function mealSheet(id) {
   const m = id ? subj.diet.meals.find(x => x.id === id) : null;
-  openSheet(`<h2>${m ? 'Editar refeição' : 'Nova refeição'}</h2><div class="two"><div class="field"><label>HORÁRIO</label><input id="mTime" class="wide-input" type="time" value="${esc(m ? m.time : '08:00')}"></div><div class="field"><label>NOME</label><input id="mName" class="wide-input" value="${esc(m ? m.name : '')}" placeholder="Ex.: Café da manhã"></div></div><div class="field"><label>ALIMENTOS (UM POR LINHA)</label><textarea id="mItems" class="wide-input" style="min-height:130px" placeholder="2 ovos mexidos&#10;1 fatia de pão integral&#10;1 banana">${esc(m ? (m.items || []).join('\n') : '')}</textarea></div><div class="field"><label>OBSERVAÇÃO (OPCIONAL)</label><input id="mNote" class="wide-input" value="${esc(m ? m.note || '' : '')}" placeholder="Ex.: pode trocar o pão por tapioca"></div><button class="btn block" data-act="saveMeal" data-id="${m ? m.id : ''}">Salvar refeição</button>`);
+  openSheet(`<h2>${m ? 'Editar refeição' : 'Nova refeição'}</h2><div class="two"><div class="field"><label>HORÁRIO</label><input id="mTime" class="wide-input" type="time" value="${esc(m ? m.time : '08:00')}"></div><div class="field"><label>NOME</label><input id="mName" class="wide-input" value="${esc(m ? m.name : '')}" placeholder="Ex.: Café da manhã"></div></div><div class="field"><label>ALIMENTOS (UM POR LINHA)</label><textarea id="mItems" class="wide-input" style="min-height:130px" placeholder="2 ovos mexidos&#10;1 fatia de pão integral&#10;1 banana">${esc(m ? (m.items || []).join('\n') : '')}</textarea></div><div class="field"><label>OBSERVAÇÃO (OPCIONAL)</label><input id="mNote" class="wide-input" value="${esc(m ? m.note || '' : '')}" placeholder="Ex.: pode trocar o pão por tapioca"></div><div class="eyebrow" style="margin:4px 0 8px">MACROS DA REFEIÇÃO (OPCIONAL)</div><div class="macro-grid">${MACROS.map(([k, l, u]) => `<div class="field"><label>${l.toUpperCase()}${u ? ' (' + u.toUpperCase() + ')' : ''}</label><input id="mMac_${k}" class="wide-input" type="number" inputmode="decimal" min="0" step="1" value="${m && mealMacros(m)[k] ? mealMacros(m)[k] : ''}" placeholder="0"></div>`).join('')}</div><button class="btn block" data-act="saveMeal" data-id="${m ? m.id : ''}">Salvar refeição</button>`);
 }
 
 /* ============ professor / admin ============ */
@@ -1017,10 +1029,10 @@ const ACT = {
   resetFood: () => { if (!confirm('Zerar os registros de alimentação de hoje?')) return; S().foods = []; S().foodDate = todayKey(); S().proteinLog[todayKey()] = 0; saveStateNow(); renderTracker() },
   mealDone: d => { const tk = todayKey(), md = S().mealsDone || (S().mealsDone = {}), a = md[tk] || (md[tk] = []), i = a.indexOf(d.id); if (i >= 0) a.splice(i, 1); else a.push(d.id); saveStateNow(); renderDiet() },
   addMeal: () => mealSheet(''), editMeal: d => mealSheet(d.id),
-  saveMeal: d => { const name = $('mName').value.trim(); if (!name) { alert('Digite o nome da refeição.'); return } const m = { id: d.id || uid(), time: $('mTime').value || '', name, items: $('mItems').value.split('\n').map(s => s.trim()).filter(Boolean), note: $('mNote').value.trim() }; const a = subj.diet.meals, i = a.findIndex(x => x.id === m.id); if (i >= 0) a[i] = m; else a.push(m); saveDiet(); closeSheet(); renderDiet() },
+  saveMeal: d => { const name = $('mName').value.trim(); if (!name) { alert('Digite o nome da refeição.'); return } const macros = {}; MACROS.forEach(([k]) => { const v = num($('mMac_' + k).value); if (v > 0) macros[k] = Math.round(v) }); const m = { id: d.id || uid(), time: $('mTime').value || '', name, items: $('mItems').value.split('\n').map(s => s.trim()).filter(Boolean), note: $('mNote').value.trim(), macros }; const a = subj.diet.meals, i = a.findIndex(x => x.id === m.id); if (i >= 0) a[i] = m; else a.push(m); saveDiet(); closeSheet(); renderDiet() },
   delMeal: d => { if (!confirm('Remover esta refeição?')) return; subj.diet.meals = subj.diet.meals.filter(m => m.id !== d.id); saveDiet(); renderDiet() },
-  dietGoal: () => openSheet(`<h2>Meta e orientações</h2><div class="field"><label>META DE PROTEÍNA (G POR DIA)</label><input id="gGoal" class="wide-input" type="number" inputmode="numeric" min="0" max="500" value="${proteinGoal()}" placeholder="Ex.: 140"></div><div class="field"><label>ORIENTAÇÕES GERAIS</label><textarea id="gText" class="wide-input" style="min-height:140px" placeholder="Água, horários, suplementos, o que evitar…">${esc(subj.diet.guidance || '')}</textarea></div><button class="btn block" data-act="saveGoalDiet">Salvar</button>`),
-  saveGoalDiet: () => { subj.diet.goal = Math.max(0, Math.round(num($('gGoal').value))) || 0; subj.diet.guidance = $('gText').value.trim(); saveDiet(); closeSheet(); renderDiet() },
+  dietGoal: () => openSheet(`<h2>Metas e orientações</h2><div class="field"><label>META DE PROTEÍNA (G POR DIA)</label><input id="gGoal" class="wide-input" type="number" inputmode="numeric" min="0" max="500" value="${proteinGoal()}" placeholder="Ex.: 140"></div><div class="macro-grid">${[['kcal', 'KCAL / DIA'], ['carbs', 'CARBOIDRATO (G/DIA)'], ['fat', 'GORDURA (G/DIA)']].map(([k, l]) => `<div class="field"><label>${l}</label><input id="gMac_${k}" class="wide-input" type="number" inputmode="numeric" min="0" value="${num((subj.diet.macros || {})[k]) || ''}" placeholder="Opcional"></div>`).join('')}</div><div class="field"><label>ORIENTAÇÕES GERAIS</label><textarea id="gText" class="wide-input" style="min-height:140px" placeholder="Água, horários, suplementos, o que evitar…">${esc(subj.diet.guidance || '')}</textarea></div><button class="btn block" data-act="saveGoalDiet">Salvar</button>`),
+  saveGoalDiet: () => { subj.diet.goal = Math.max(0, Math.round(num($('gGoal').value))) || 0; subj.diet.macros = {}; ['kcal', 'carbs', 'fat'].forEach(k => { const v = Math.round(num($('gMac_' + k).value)); if (v > 0) subj.diet.macros[k] = v }); subj.diet.guidance = $('gText').value.trim(); saveDiet(); closeSheet(); renderDiet() },
   newUser: d => newUserSheet(d.role), openStudent: d => { closeSheet(); openStudent(d.id) }, profSheet: d => profSheet(d.id),
   renameUser: async d => { const n = $('rnName').value.trim(); if (!n) return; try { await updateProfile(d.id, { name: n }) } catch (e) { toast(errMsg(e)); return } const u = usersCache.find(x => x.uid === d.id); if (u) u.name = n; if (subj && subj.uid === d.id) subj.profile.name = n; toast('Nome atualizado.'); closeSheet(); go(page) },
   toggleUser: d => { const u = usersCache.find(x => x.uid === d.id); if (!u) return; const off = u.active !== false; if (!confirm(off ? `Desativar ${u.name}? A pessoa não conseguirá mais entrar.` : `Reativar ${u.name}?`)) return; setActive(d.id, !off) },
@@ -1028,8 +1040,9 @@ const ACT = {
   openTimer: () => timerSheet(), tToggle: () => { ac(); toggleTimer() }, tReset: () => resetTimer(), tDismiss: () => dismissTimer(), tAdd: d => addTime(+d.s), tPreset: d => { ac(); T.label = 'DESCANSO'; T.total = +d.s; T.remaining = +d.s; T.active = true; runTimer() }
 };
 F.init({ sb, me: () => me, subj: () => subj, state: () => S(), toast, openSheet, closeSheet, rerender, saveStateNow, saveSummary, findEx, curDay, savePlan, saveDiet, setSel: id => { sel = id }, wake, releaseWake, tone, applyInterval, startTimer: startRest, addPicked });
-EV.init({ subj: () => subj, weekStreak, est1RM, openSheet, toast, saveStateNow });
-Object.assign(ACT, F.ACT, EV.ACT);
+EV.init({ subj: () => subj, weekStreak, est1RM, openSheet, toast, saveStateNow, onRender: () => F3.renderFase3() });
+F3.init({ subj: () => subj, weekStreak, openSheet, closeSheet, toast, errMsg });
+Object.assign(ACT, F.ACT, EV.ACT, F3.ACT);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const f = ACT[el.dataset.act]; if (f) f(el.dataset, el) });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault(); const fn = FORM[f.dataset.form]; if (fn) fn(f) });
 document.addEventListener('input', e => {
