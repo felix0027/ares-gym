@@ -683,3 +683,21 @@ h1,h2,h3{text-wrap:balance}
 .fin-row.breve{border-color:#f59e0b66}
 .billing-banner{margin:0 0 12px}
 .billing-banner.atrasado{border-color:#dc262666}
+
+/* Fase 3: macros, fotos de progresso e compartilhar evolução */
+.macro-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.photo-add{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}
+@media(max-width:560px){.photo-add{grid-template-columns:1fr 1fr}.photo-add .btn{grid-column:1/-1}}
+.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(min-width:900px){.photo-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.photo-item{margin:0;display:grid;gap:5px}
+.photo-item figcaption{font-size:11.5px;color:var(--mut);text-align:center}
+.photo-thumb{padding:0;border:2px solid transparent;border-radius:14px;overflow:hidden;background:var(--card2,#18181b);cursor:pointer;aspect-ratio:3/4}
+.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-item.sel .photo-thumb{border-color:var(--ac)}
+.photo-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.photo-compare figure{margin:0;display:grid;gap:6px}
+.photo-compare img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;display:block}
+.photo-compare figcaption{font-size:12.5px;font-weight:700;text-align:center}
+.checkrow{display:flex;gap:10px;align-items:center;font-size:14px;padding:8px 0;cursor:pointer}
+.share-img{width:100%;max-width:360px;border-radius:16px;display:block;margin:12px auto}

@@ -294,6 +294,36 @@ Regras que valem saber:
   configuradas.
 
 
+## 9. Dieta completa e fotos de progresso (Fase 3 — rodar o `photos.sql`)
+
+A Fase 3 adiciona macros por refeição e metas diárias na dieta, fotos de
+progresso privadas e imagem de evolução para compartilhar. Para ativar as
+fotos (e guardar as metas de macros), falta um SQL:
+
+1. No Dashboard do Supabase, abra **SQL Editor** e crie uma **New query**
+   na área **PRIVATE** (não a de Logs).
+2. Baixe o arquivo `supabase/photos.sql` do repositório, abra no bloco de
+   notas (sem tradução automática do navegador), copie tudo, cole na
+   query e clique em **Run**. O resultado esperado é
+   **Success. No rows returned**.
+3. Volte ao app, abra **Evolução** e confira o cartão **Fotos de
+   progresso**: o aluno/solo envia a foto (reduzida no aparelho antes do
+   envio), com data e peso opcional, e pode comparar duas lado a lado.
+   O professor do aluno e o administrador veem as fotos na Evolução dele.
+
+Privacidade das fotos:
+
+- O bucket `progress-photos` é **privado**: foto não abre por link
+  público. O app mostra as imagens com **URL assinada temporária**
+  (expira em 1 hora).
+- Só o dono envia e exclui as próprias fotos. Professor do aluno e
+  admin só leem. Ninguém mais tem acesso.
+- Sem rodar este SQL, o cartão de fotos mostra o aviso de ativação e o
+  resto do app funciona normalmente. As metas de macros da dieta só são
+  guardadas depois deste SQL (os macros de cada refeição já funcionam).
+- O arquivo é idempotente: rodar de novo não apaga fotos nem dietas.
+
+
 ---
 
 ## Deu errado, e agora? (troubleshooting)

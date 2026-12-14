@@ -207,7 +207,7 @@ export function renderProgress() {
   $('rangeBar').innerHTML = RANGES.map(([k, l]) => `<button class="${k === range ? 'on' : ''}" data-act="progRange" data-r="${k}">${l}</button>`).join('');
   const first = ss.length ? parseKey(ss[0].day) : new Date();
   $('pDates').textContent = range === 'all' ? shortDate(first) + ' – ' + shortDate(new Date()) : shortDate(parseKey(w.start)) + ' – ' + shortDate(new Date());
-  renderStats(list, prev, w); renderHeat(); renderMuscles(list); renderStrength(); renderBody(); renderHistory();
+  renderStats(list, prev, w); renderHeat(); renderMuscles(list); renderStrength(); renderBody(); renderHistory(); if (C.onRender) C.onRender();
 }
 
 /* ---------- ações ---------- */
