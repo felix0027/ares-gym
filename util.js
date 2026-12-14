@@ -149,6 +149,8 @@ export function exFor(ex) {
 }
 export const imgURL = p => IMG_BASE + p.split('/').map(encodeURIComponent).join('/');
 export function demoHTML(e, cls = '') {
-  if (!e || !e.images.length) return '';
-  return `<div class="demo ${cls}">${e.images.slice(0, 2).map((p, i) => `<img src="${esc(imgURL(p))}" alt="${i ? '' : esc(exName(e))}" ${i ? 'aria-hidden="true"' : ''} loading="lazy" decoding="async" onerror="this.style.display='none'">`).join('')}</div>`;
+  if (!e) return '';
+  const ph = '<div class="demo-ph" aria-hidden="true"><span>A</span><small>Sem demonstração</small></div>';
+  if (!e.images.length) return `<div class="demo ${cls}">${ph}</div>`;
+  return `<div class="demo ${cls}">${ph}${e.images.slice(0, 2).map((p, i) => `<img src="${esc(imgURL(p))}" alt="${i ? '' : esc(exName(e))}" ${i ? 'aria-hidden="true"' : ''} loading="lazy" decoding="async" onerror="this.remove()">`).join('')}</div>`;
 }

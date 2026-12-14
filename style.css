@@ -119,7 +119,8 @@ main{display:grid;gap:18px}
 .ex-info p{font-size:12px;color:var(--mut);margin-top:4px;line-height:1.5}
 .ex-info .last{color:var(--text);opacity:.75}
 .obs{border-left:2px solid var(--line2);padding-left:9px;margin-top:8px!important;color:var(--text)!important;opacity:.85}
-.thumb{width:70px;height:70px;border-radius:15px;padding:0;border:1px solid var(--line);background:var(--s2);overflow:hidden;flex:none;display:grid;place-items:center;color:var(--mut);font-size:11px;font-weight:650;text-align:center;line-height:1.25}
+.thumb{position:relative;width:70px;height:70px;border-radius:15px;padding:0;border:1px solid var(--line);background:var(--s2);overflow:hidden;flex:none;display:grid;place-items:center;color:var(--mut);font-size:11px;font-weight:650;text-align:center;line-height:1.25}
+.thumb>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .sets{display:grid;gap:7px;margin-top:14px}
 .setrow,.sethead{display:grid;grid-template-columns:26px 1fr 1fr 46px;gap:8px;align-items:center}
 .sethead{font-size:9.5px;font-weight:700;letter-spacing:.1em;color:var(--mut);text-align:center}
@@ -142,7 +143,12 @@ details.note textarea{margin-top:9px}
 .field label{display:block;font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--mut);margin:0 0 7px}
 .sel{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 18px) 52%,calc(100% - 13px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
 
-.demo{position:relative;overflow:hidden;background:#e6e6e8;border-radius:15px;aspect-ratio:4/3;width:100%}
+.demo{position:relative;overflow:hidden;background:var(--s2);border-radius:15px;aspect-ratio:4/3;width:100%}
+.demo-ph{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:2px;color:var(--mut);text-align:center}
+.demo-ph span{color:var(--ac);font-weight:900;font-size:34px;line-height:1;letter-spacing:-.05em}
+.demo-ph small{font-size:11px;font-weight:650}
+.demo.sm .demo-ph span{font-size:22px}
+.demo.sm .demo-ph small{display:none}
 .demo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .demo img+img{animation:flip 1.4s linear infinite}
 @keyframes flip{0%,49%{opacity:0}50%,100%{opacity:1}}
@@ -201,7 +207,9 @@ svg.lc{width:100%;height:auto;display:block}
 .sheet-body{position:relative;width:100%;max-width:600px;max-height:90dvh;overflow:auto;background:var(--s1);border:1px solid var(--line2);border-radius:26px 26px 0 0;padding:12px 18px calc(26px + env(safe-area-inset-bottom));display:grid;gap:14px;animation:up .22s ease}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 .sheet-handle{width:40px;height:4px;border-radius:9px;background:var(--line2);margin:0 auto 4px}
-.sheet h2{font-size:21px;font-weight:800;letter-spacing:-.035em}
+.sheet-close{position:absolute;top:10px;right:12px;z-index:2;width:36px;height:36px;border-radius:12px;background:var(--s2);border:1px solid var(--line);display:grid;place-items:center;font-size:20px;line-height:1;color:var(--mut)}
+.sheet-close:hover{color:var(--text);border-color:var(--line2)}
+.sheet h2{font-size:21px;font-weight:800;letter-spacing:-.035em;padding-right:44px}
 .sheet h3{font-size:14px;font-weight:750;margin-top:4px}
 .sheet ol{margin:0;padding-left:20px;display:grid;gap:10px;font-size:13.5px;line-height:1.6;color:var(--text);opacity:.88}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
