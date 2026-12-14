@@ -190,7 +190,8 @@ alter table public.messages           enable row level security;
 -- As policies dos dados usam "my_role() is not null" no acesso do próprio
 -- dono: usuário desativado (active = false) perde o acesso aos dados, mas
 -- continua lendo o próprio profile para o front mostrar o aviso.
-create or replace function public.my_role()
+drop function if exists public.my_role() cascade;
+create function public.my_role()
 returns text
 language sql
 stable
@@ -203,7 +204,8 @@ as $$
     and active = true
 $$;
 
-create or replace function public.is_admin()
+drop function if exists public.is_admin() cascade;
+create function public.is_admin()
 returns boolean
 language sql
 stable
@@ -220,7 +222,8 @@ as $$
 $$;
 
 -- true se quem chama é professor ativo do usuário p_user_id.
-create or replace function public.is_professor_of(p_user_id uuid)
+drop function if exists public.is_professor_of(uuid) cascade;
+create function public.is_professor_of(p_user_id uuid)
 returns boolean
 language sql
 stable
@@ -241,7 +244,8 @@ $$;
 -- RPC pública (antes do login, link ?convite=CODE): só devolve convite
 -- ativo, não expirado e de professor ativo. Código inválido/expirado =
 -- zero linhas (não vaza se o código existe).
-create or replace function public.validate_invite(p_code text)
+drop function if exists public.validate_invite(text) cascade;
+create function public.validate_invite(p_code text)
 returns table (professor_id uuid, professor_name text, expires_at timestamptz)
 language sql
 stable
@@ -261,7 +265,8 @@ as $$
 $$;
 
 -- RPC pública: o cadastro solo está liberado?
-create or replace function public.get_solo_signup()
+drop function if exists public.get_solo_signup() cascade;
+create function public.get_solo_signup()
 returns boolean
 language sql
 stable
@@ -274,7 +279,8 @@ $$;
 -- RPC pública: já existe admin? (controla a tela de primeiro acesso)
 -- Conta admin mesmo desativado, para ninguém "reabrir" o primeiro acesso
 -- desativando o admin existente.
-create or replace function public.has_admin()
+drop function if exists public.has_admin() cascade;
+create function public.has_admin()
 returns boolean
 language sql
 stable
@@ -297,7 +303,8 @@ $$;
 --   invite_code, id ou created_at.
 -- ============================================================================
 
-create or replace function public.protect_profile_fields()
+drop function if exists public.protect_profile_fields() cascade;
+create function public.protect_profile_fields()
 returns trigger
 language plpgsql
 security definer
