@@ -546,6 +546,11 @@ h1,h2,h3{text-wrap:balance}
 .landing-callout h3{font-size:21px;letter-spacing:-.03em;margin-bottom:8px}
 .landing-callout p{color:var(--landing-muted);font-size:14.5px;line-height:1.6;max-width:720px}
 .landing-callout .landing-btn{flex:none}
+.landing-callout-actions{display:flex;flex-wrap:wrap;gap:11px;justify-content:flex-end;flex:none;max-width:520px}
+.landing-faq a{color:var(--landing-ac);font-weight:700}
+.landing-footer-contact{display:flex;flex-wrap:wrap;gap:8px 20px}
+.landing-footer-contact a{color:var(--landing-text);font-size:13px;font-weight:800;text-decoration:none}
+.landing-footer-contact a:hover{color:var(--landing-ac);text-decoration:underline}
 .landing-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;list-style:none;margin:0;padding:0}
 .landing-steps li{display:flex;gap:18px;padding:27px;border:1px solid var(--landing-line);border-radius:23px;background:var(--landing-panel)}
 .landing-steps li>span{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--landing-ac);color:#04140d;font-size:18px;font-weight:900}
@@ -601,6 +606,7 @@ h1,h2,h3{text-wrap:balance}
  .landing-card h3{margin-top:24px}
  .landing-callout{align-items:stretch;flex-direction:column;padding:23px}
  .landing-callout .landing-btn{width:100%}
+ .landing-callout-actions{flex-direction:column;max-width:none}
  .landing-final{margin:0 18px 58px;padding:54px 20px}
  .landing-footer{align-items:flex-start;flex-direction:column;gap:18px;padding-left:18px;padding-right:18px}
  .landing-footer .landing-text-action{margin-left:0}
