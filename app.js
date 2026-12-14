@@ -1,23 +1,13 @@
 // ARES GYM — aplicativo (login, professor, aluno e administrador)
-import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, collection, getDocs, query, where, orderBy, limit, onSnapshot, writeBatch, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { sb, CONFIGURED, CFG_ERR, getProfile, insertProfile, updateProfile, listUsers as dbListUsers, getRow, upsertRow, watchRow, listSessions, listActivities, insertRows, deleteRow, sessionToRow, newId } from './data.js';
 import { $, esc, num, fmt, pad, keyOf, todayKey, parseKey, mondayOf, normalize, ago, uid, mmss, clean, initial, ic, lineChart, dayLabel, mus, eqp, LV, CAT, FORCE, MUSCLE_CHIPS, X, loadDB, retryDB, searchDB, scoreEx, rank, toGroups, exName, exInstr, hasPT, exFor, demoHTML } from './util.js';
 import * as E from './extras.js';
 import * as F from './features.js';
 import * as EV from './evolution.js';
 
 window.__ares = 1;
-// lê as chaves sem quebrar o app se o arquivo estiver faltando ou mal colado
-let firebaseConfig = {}, CFG_ERR = '';
-try { const m = await import('./firebase-config.js'); firebaseConfig = m.firebaseConfig || m.default || {}; if (!m.firebaseConfig && !m.default) CFG_ERR = 'O arquivo firebase-config.js precisa começar com: export const firebaseConfig = { ... }' }
-catch (e) { CFG_ERR = 'Não foi possível ler o firebase-config.js (' + (e && e.message || e) + ').' }
-const CONFIGURED = !CFG_ERR && !/COLE_AQUI/.test(firebaseConfig.apiKey || 'COLE_AQUI');
-let app, auth, db;
-if (CONFIGURED) {
-  app = initializeApp(firebaseConfig); auth = getAuth(app);
-  try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }) } catch (e) { db = getFirestore(app) }
-}
+// cliente Supabase e configuração vivem em data.js / supabase-config.js
+let currentUser = null;
 
 /* ============ estado global ============ */
 let me = null, subj = null, page = '', sel = null, usersCache = [], unsubs = [], adminExists = null, registering = false, authMsg = '';
@@ -36,7 +26,7 @@ function isDayDone(name) {
   return !!(S().doneDays && S().doneDays[k]);
 }
 
-// Marca a conclusão e persiste no estado (vai para o Firestore
+// Marca a conclusão e persiste no estado (vai para o Supabase
 // via saveState/saveStateNow, que já existem no projeto)
 function markDayDone(name) {
   if (!S().doneDays) S().doneDays = {};
@@ -56,12 +46,17 @@ const TEMPLATE = {
 const templatePlan = () => ({ days: Object.entries(TEMPLATE).map(([name, l]) => ({ id: uid(), name, exercises: l.map(([n, s, r]) => ({ id: uid(), name: n, sets: s, reps: r, note: '', lib: '' })) })) });
 const freshState = () => ({ v: 3, weights: [], foods: [], foodDate: todayKey(), proteinGoal: 130, proteinLog: {}, recentFoods: [], drafts: {}, settings: { autoRest: true, rest: 90 }, mealsDone: {}, doneDays: {}, measures: [] });
 
-const AERR = {
-  'auth/invalid-credential': 'Login ou senha incorretos.', 'auth/wrong-password': 'Login ou senha incorretos.', 'auth/user-not-found': 'Login ou senha incorretos.', 'auth/invalid-email': 'Login inválido.',
-  'auth/email-already-in-use': 'Esse login já está em uso.', 'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.', 'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.',
-  'auth/network-request-failed': 'Sem conexão com a internet.', 'auth/user-disabled': 'Conta desativada.', 'auth/requires-recent-login': 'Entre novamente para fazer essa alteração.', 'auth/operation-not-allowed': 'Ative o login por e-mail/senha no Firebase.'
+const errMsg = e => {
+  const m = String((e && (e.message || e.error_description || e.msg)) || '').toLowerCase();
+  if (m.includes('invalid login credentials') || m.includes('invalid credentials')) return 'Login ou senha incorretos.';
+  if (m.includes('already registered') || m.includes('already exists') || m.includes('duplicate')) return 'Esse login já está em uso.';
+  if (m.includes('password') && (m.includes('6') || m.includes('short') || m.includes('weak'))) return 'A senha precisa ter pelo menos 6 caracteres.';
+  if (m.includes('email not confirmed')) return 'E-mail ainda não confirmado. Fale com o administrador.';
+  if (m.includes('rate limit') || m.includes('too many')) return 'Muitas tentativas. Aguarde alguns minutos.';
+  if (m.includes('failed to fetch') || m.includes('network')) return 'Sem conexão com a internet.';
+  if (e && (e.code === '42501' || m.includes('row-level security') || m.includes('permission'))) return 'Sem permissão para essa ação.';
+  return 'Algo deu errado. Tente novamente.';
 };
-const errMsg = e => AERR[e && e.code] || (e && e.code === 'permission-denied' ? 'Sem permissão para essa ação.' : 'Algo deu errado. Tente novamente.');
 const toEmail = s => { s = String(s || '').trim().toLowerCase(); return s.includes('@') ? s : s.replace(/\s+/g, '') + FAKE };
 const loginOf = e => String(e || '').endsWith(FAKE) ? e.slice(0, -FAKE.length) : e;
 const validLogin = s => { s = String(s || '').trim().toLowerCase(); return s.includes('@') ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) : /^[a-z0-9._-]{3,}$/.test(s) };
@@ -78,7 +73,7 @@ function setTheme(t) { document.documentElement.dataset.theme = t; try { localSt
 function renderAuth(mode = 'login', msg = '', ok = '') {
   showScreen('auth'); const c = $('authCard'); let h = '<div class="logo">A</div>';
   if (!CONFIGURED) {
-    h += `<div><h1>Falta configurar</h1></div><p class="sub">O site já está pronto, mas ainda não está ligado ao Firebase (o banco de dados com os logins).</p><div class="auth-ok">${CFG_ERR ? esc(CFG_ERR) : 'Siga o passo a passo do arquivo <b>COMO-CONFIGURAR.md</b> e cole as chaves em <b>firebase-config.js</b>. Leva uns 10 minutos.'}</div>`;
+    h += `<div><h1>Falta configurar</h1></div><p class="sub">O site já está pronto, mas ainda não está ligado ao Supabase (o banco de dados com os logins).</p><div class="auth-ok">${CFG_ERR ? esc(CFG_ERR) : 'Siga o passo a passo do arquivo <b>SUPABASE.md</b> e cole a URL e a chave pública em <b>supabase-config.js</b>. Leva uns 10 minutos.'}</div>`;
   } else if (mode === 'login') {
     h += `<div><h1>Entrar</h1></div><p class="sub">Acesse seus treinos, dietas e evolução.</p>
     <form class="stack" data-form="login"><div class="field"><label>E-MAIL OU USUÁRIO</label><input id="aLogin" class="wide-input" autocomplete="username" autocapitalize="none" autocorrect="off" required></div>
@@ -92,6 +87,8 @@ function renderAuth(mode = 'login', msg = '', ok = '') {
     const inv = mode === 'invite';
     h += `<div><h1>Criar conta</h1></div><p class="sub">${inv ? 'Você foi convidado por <b>' + esc(invite.professorName || 'seu professor') + '</b>. Crie seu login para acessar treinos, dieta e evolução.' : 'Monte e acompanhe seus próprios treinos, dieta e cardio.'}</p>
     <form class="stack" data-form="${mode}"><div class="field"><label>NOME</label><input id="aName" class="wide-input" autocomplete="name" required></div><div class="field"><label>E-MAIL OU USUÁRIO</label><input id="aLogin" class="wide-input" autocomplete="username" autocapitalize="none" autocorrect="off" required><span class="hint">Com e-mail você consegue recuperar a senha depois.</span></div><div class="field"><label>SENHA (MÍNIMO 6)</label><input id="aPass" class="wide-input" type="password" autocomplete="new-password" minlength="6" required></div><div class="auth-err" id="aErr">${esc(msg)}</div><button class="btn block" id="aBtn">Criar conta</button></form><button class="linkbtn" data-act="authMode" data-m="login">Já tenho conta · entrar</button>`;
+  } else if (mode === 'reset') {
+    h += `<div><h1>Nova senha</h1></div><p class="sub">Escolha a nova senha da sua conta.</p><form class="stack" data-form="reset"><div class="field"><label>NOVA SENHA (MÍNIMO 6)</label><input id="aPass" class="wide-input" type="password" autocomplete="new-password" minlength="6" required></div><div class="auth-err" id="aErr">${esc(msg)}</div><button class="btn block" id="aBtn">Salvar nova senha</button></form>`;
   } else if (mode === 'setup') {
     h += `<div><h1>Criar administrador</h1></div><p class="sub">A primeira conta criada controla todo o sistema. Faça isso agora, antes de divulgar o site.</p>
     <form class="stack" data-form="setup"><div class="field"><label>NOME</label><input id="aName" class="wide-input" autocomplete="name" required></div><div class="field"><label>E-MAIL</label><input id="aLogin" class="wide-input" type="email" autocomplete="email" required></div><div class="field"><label>SENHA (MÍNIMO 6)</label><input id="aPass" class="wide-input" type="password" autocomplete="new-password" minlength="6" required></div><div class="auth-err" id="aErr"></div><button class="btn block" id="aBtn">Criar administrador</button></form><button class="linkbtn" data-act="authMode" data-m="login">Voltar</button>`;
@@ -100,68 +97,86 @@ function renderAuth(mode = 'login', msg = '', ok = '') {
 }
 const setAuthErr = m => { const e = $('aErr'); if (e) e.textContent = m || '' };
 const FORM = {
-  login: async () => { const b = $('aBtn'); b.disabled = true; setAuthErr(''); try { await signInWithEmailAndPassword(auth, toEmail($('aLogin').value), $('aPass').value) } catch (e) { setAuthErr(errMsg(e)); b.disabled = false } },
+  login: async () => { const b = $('aBtn'); b.disabled = true; setAuthErr(''); try { const { error } = await sb.auth.signInWithPassword({ email: toEmail($('aLogin').value), password: $('aPass').value }); if (error) throw error } catch (e) { setAuthErr(errMsg(e)); b.disabled = false } },
   forgot: async () => {
     const e = $('aLogin').value.trim().toLowerCase(), b = $('aBtn'); if (e.endsWith(FAKE)) { setAuthErr('Esta conta não tem e-mail. Peça ao seu professor ou administrador.'); return }
-    b.disabled = true; try { await sendPasswordResetEmail(auth, e); renderAuth('login', '', 'Se o e-mail estiver cadastrado, o link chegou na sua caixa de entrada.') } catch (er) { setAuthErr(errMsg(er)); b.disabled = false }
+    b.disabled = true; try { await sb.auth.resetPasswordForEmail(e, { redirectTo: location.origin + location.pathname }); renderAuth('login', '', 'Se o e-mail estiver cadastrado, o link chegou na sua caixa de entrada.') } catch (er) { setAuthErr(errMsg(er)); b.disabled = false }
   },
   setup: async () => {
     const name = $('aName').value.trim(), email = $('aLogin').value.trim().toLowerCase(), pw = $('aPass').value, b = $('aBtn');
     if (!name) { setAuthErr('Digite seu nome.'); return } b.disabled = true; setAuthErr(''); registering = true;
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email, pw), id = cred.user.uid, batch = writeBatch(db);
-      batch.set(doc(db, 'meta', 'admin'), { uid: id, createdAt: Date.now() });
-      batch.set(doc(db, 'users', id), { name, email, role: 'admin', active: true, professorId: null, createdAt: Date.now() });
-      await batch.commit(); adminExists = true; registering = false; await boot(cred.user);
-    } catch (e) { registering = false; setAuthErr(errMsg(e)); b.disabled = false; if (auth.currentUser) { try { await signOut(auth) } catch { } } }
+      const { data, error } = await sb.auth.signUp({ email, password: pw }); if (error) throw error;
+      if (!data.user || !data.session) throw new Error('email not confirmed');
+      await insertProfile({ uid: data.user.id, name, email, role: 'admin', professorId: null });
+      adminExists = true; registering = false; currentUser = data.user; await boot(data.user);
+    } catch (e) { registering = false; setAuthErr(errMsg(e)); b.disabled = false; if (currentUser) { try { await sb.auth.signOut() } catch { } } }
   },
   signup: async role => {
     const name = $('aName').value.trim(), login = $('aLogin').value.trim(), pw = $('aPass').value, b = $('aBtn');
     if (!name) { setAuthErr('Digite seu nome.'); return } if (!validLogin(login)) { setAuthErr('Use um e-mail ou um usuário (letras, números, ponto; mínimo 3).'); return } if (pw.length < 6) { setAuthErr('A senha precisa ter pelo menos 6 caracteres.'); return }
     b.disabled = true; setAuthErr(''); registering = true;
     try {
-      const email = toEmail(login), cred = await createUserWithEmailAndPassword(auth, email, pw), now = Date.now();
-      await setDoc(doc(db, 'users', cred.user.uid), role === 'aluno' ? { name, email, role, active: true, professorId: invite.professorId, inviteCode, createdAt: now } : { name, email, role, active: true, professorId: null, createdAt: now });
+      const email = toEmail(login);
+      const { data, error } = await sb.auth.signUp({ email, password: pw }); if (error) throw error;
+      if (!data.user || !data.session) throw new Error('email not confirmed');
+      await insertProfile(role === 'aluno'
+        ? { uid: data.user.id, name, email, role, professorId: invite.professorId, inviteCode }
+        : { uid: data.user.id, name, email, role, professorId: null });
       registering = false; if (role === 'aluno') { inviteCode = ''; invite = null; try { history.replaceState(null, '', location.pathname) } catch { } }
-      await boot(cred.user);
-    } catch (e) { registering = false; b.disabled = false; if (auth.currentUser) { authMsg = errMsg(e); try { await signOut(auth) } catch { } } else setAuthErr(errMsg(e)) }
+      currentUser = data.user; await boot(data.user);
+    } catch (e) { registering = false; b.disabled = false; if (currentUser) { authMsg = errMsg(e); try { await sb.auth.signOut() } catch { } } else setAuthErr(errMsg(e)) }
   },
   invite: () => FORM.signup('aluno'), solo: () => FORM.signup('solo'),
+  reset: async () => {
+    const pw = $('aPass').value, b = $('aBtn');
+    if (pw.length < 6) { setAuthErr('A senha precisa ter pelo menos 6 caracteres.'); return }
+    b.disabled = true;
+    try { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw error; toast('Senha atualizada!'); if (currentUser) await boot(currentUser) }
+    catch (e) { setAuthErr(errMsg(e)); b.disabled = false }
+  },
   createUser: async f => {
     const role = f.dataset.role, name = $('cuName').value.trim(), login = $('cuLogin').value.trim(), pw = $('cuPass').value, b = $('cuBtn'), err = $('cuErr');
     if (!name) { err.textContent = 'Digite o nome.'; return } if (!validLogin(login)) { err.textContent = 'Use um e-mail ou um usuário (letras, números, ponto; mínimo 3).'; return } if (pw.length < 6) { err.textContent = 'A senha precisa ter pelo menos 6 caracteres.'; return }
     b.disabled = true; err.textContent = '';
     try {
-      const email = toEmail(login), id = await createAuthUser(email, pw);
-      const prof = { name, email, role, active: true, professorId: role === 'aluno' ? me.uid : null, createdAt: Date.now() };
-      await setDoc(doc(db, 'users', id), prof);
-      if (role === 'aluno' && $('cuTpl') && $('cuTpl').checked) await setDoc(doc(db, 'users', id, 'data', 'plan'), clean(templatePlan()));
+      const email = toEmail(login);
+      const prof = await createAuthUser({ name, email, password: pw, role });
+      const id = prof.uid;
+      if (role === 'aluno' && $('cuTpl') && $('cuTpl').checked) await upsertRow('plans', { user_id: id, days: clean(templatePlan()).days });
       usersCache.push({ uid: id, ...prof }); closeSheet(); go(page); toast(ROLE[role] + ' criado!');
       openSheet(`<h2>Conta criada</h2><p class="muted" style="font-size:13px;line-height:1.6">Passe estes dados para ${esc(name)}. Ele pode trocar a senha depois, em <b>Conta</b>.</p><div class="card stack"><div><div class="eyebrow">LOGIN</div><div style="font-size:17px;font-weight:750;margin-top:5px;word-break:break-all">${esc(loginOf(email))}</div></div><div><div class="eyebrow">SENHA PROVISÓRIA</div><div style="font-size:17px;font-weight:750;margin-top:5px;word-break:break-all">${esc(pw)}</div></div></div><button class="btn block" data-act="closeSheet">Pronto</button>`);
     } catch (e) { err.textContent = errMsg(e); b.disabled = false }
   }
 };
-// cria o login em um app secundário, para o professor/admin não ser desconectado
-async function createAuthUser(email, pw) {
-  const a2 = initializeApp(firebaseConfig, 'sec' + Date.now());
-  try { const cred = await createUserWithEmailAndPassword(getAuth(a2), email, pw); const id = cred.user.uid; await signOut(getAuth(a2)); return id } finally { try { await deleteApp(a2) } catch { } }
+// cria a conta pela Edge Function create-user (service_role só no servidor),
+// para o professor/admin não ser desconectado
+async function createAuthUser(body) {
+  const { data, error } = await sb.functions.invoke('create-user', { body });
+  if (error) {
+    let msg = '';
+    try { msg = (await error.context.json()).error || '' } catch { }
+    throw new Error(msg || error.message || 'Não foi possível criar a conta.');
+  }
+  if (!data || !data.profile) throw new Error('Não foi possível criar a conta.');
+  return data.profile;
 }
-async function checkAdminExists() { if (adminExists !== null) return; try { adminExists = (await getDoc(doc(db, 'meta', 'admin'))).exists() } catch { adminExists = true } }
-async function loadConfig() { try { const c = await getDoc(doc(db, 'meta', 'config')); soloOn = !!(c.exists() && c.data().soloSignup) } catch { } }
+async function checkAdminExists() { if (adminExists !== null) return; try { const { data, error } = await sb.rpc('has_admin'); adminExists = error ? true : !!data } catch { adminExists = true } }
+async function loadConfig() { try { const { data } = await sb.rpc('get_solo_signup'); soloOn = !!data } catch { } }
 async function loadInvite() {
   if (!inviteCode || invite) return;
-  try { const c = await getDoc(doc(db, 'invites', inviteCode)), d = c.exists() ? c.data() : null; invite = d && d.active !== false && (d.expiresAt || 0) > Date.now() ? d : null; if (!invite) authMsg = 'Este convite expirou ou foi cancelado. Peça um novo link ao seu professor.' }
+  try { const { data, error } = await sb.rpc('validate_invite', { p_code: inviteCode }); const d = !error && data && data[0]; invite = d ? { professorId: d.professor_id, professorName: d.professor_name, expiresAt: new Date(d.expires_at).getTime() } : null; if (!invite) authMsg = 'Este convite expirou ou foi cancelado. Peça um novo link ao seu professor.' }
   catch { invite = null; authMsg = 'Não foi possível verificar o convite.' }
   if (!invite) inviteCode = '';
 }
-async function authFail(msg) { authMsg = msg; try { await signOut(auth) } catch { renderAuth('login', msg) } }
+async function authFail(msg) { authMsg = msg; try { await sb.auth.signOut() } catch { renderAuth('login', msg) } }
 
 /* ============ entrada no sistema ============ */
 async function boot(user) {
   splash('Carregando…');
-  let snap; try { snap = await getDoc(doc(db, 'users', user.uid)) } catch (e) { return authFail('Não foi possível carregar sua conta. Verifique a internet.') }
-  if (!snap.exists()) return authFail('Esta conta não tem perfil no sistema. Fale com o administrador.');
-  me = { uid: user.uid, ...snap.data() };
+  let prof; try { prof = await getProfile(user.id) } catch (e) { return authFail('Não foi possível carregar sua conta. Verifique a internet.') }
+  if (!prof) return authFail('Esta conta não tem perfil no sistema. Fale com o administrador.');
+  me = prof;
   if (me.active === false) return authFail('Sua conta está desativada. Fale com ' + (me.role === 'aluno' ? 'seu professor' : 'o administrador') + '.');
   try {
     if (me.role !== 'aluno') { try { await F.loadMine() } catch { } }
@@ -173,14 +188,11 @@ async function boot(user) {
   document.documentElement.scrollTop = 0;
 }
 async function loadUsers() {
-  const q = me.role === 'admin' ? collection(db, 'users') : query(collection(db, 'users'), where('professorId', '==', me.uid));
-  const s = await getDocs(q); usersCache = s.docs.map(d => ({ uid: d.id, ...d.data() })).filter(u => u.uid !== me.uid);
-  usersCache.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  usersCache = await dbListUsers(me);
 }
-function watch(ref, apply) {
+function watch(table, id, apply) {
   return new Promise(res => {
-    let first = true;
-    const un = onSnapshot(ref, snap => { apply(snap); if (first) { first = false; res() } else if (!snap.metadata.hasPendingWrites) rerender() }, err => { console.warn(err); if (first) { first = false; res() } });
+    const un = watchRow(table, id, (row, first) => { apply(row); if (!first) rerender() }, res);
     unsubs.push(un);
   });
 }
@@ -188,16 +200,19 @@ function stopSubject() { unsubs.forEach(u => { try { u() } catch { } }); unsubs 
 async function openSubject(id, profile, self) {
   stopSubject(); stopAllTimers();
   subj = { uid: id, profile, self, canEdit: !self || (me && me.role === 'solo'), acts: [], msgs: [], plan: { days: [] }, diet: { meals: [], goal: 0, guidance: '' }, state: freshState(), sessions: [] };
-  const base = ['users', id, 'data'];
   await Promise.all([
-    watch(doc(db, ...base, 'plan'), s => { const p = s.exists() ? s.data() : {}; subj.plan = { days: (p.days || []).map(d => ({ ...d, exercises: d.exercises || [] })) } }),
-    watch(doc(db, ...base, 'diet'), s => { const p = s.exists() ? s.data() : {}; subj.diet = { meals: [], goal: 0, guidance: '', ...p } }),
+    watch('plans', id, row => { subj.plan = { days: ((row && row.days) || []).map(d => ({ ...d, exercises: d.exercises || [] })) } }),
+    watch('diets', id, row => { subj.diet = { meals: [], goal: 0, guidance: '', ...(row ? { meals: row.meals || [], goal: Number(row.goal) || 0, guidance: row.guidance || '' } : {}) } }),
     (async () => {
-      if (self) { const s = await getDoc(doc(db, ...base, 'state')); if (s.exists()) subj.state = { ...freshState(), ...s.data(), settings: { ...freshState().settings, ...(s.data().settings || {}) } } }
-      else { try { const s = await getDoc(doc(db, ...base, 'state')); if (s.exists()) subj.state = { ...freshState(), ...s.data() } } catch { } }
+      try {
+        const row = await getRow('user_state', id), st = row && row.state;
+        if (st) subj.state = self
+          ? { ...freshState(), ...st, settings: { ...freshState().settings, ...(st.settings || {}) } }
+          : { ...freshState(), ...st };
+      } catch (e) { if (self) throw e }
     })(),
-    (async () => { const s = await getDocs(query(collection(db, 'users', id, 'sessions'), orderBy('date', 'desc'), limit(400))); subj.sessions = s.docs.map(d => ({ id: d.id, ...d.data() })).reverse() })(),
-    (async () => { try { const s = await getDocs(query(collection(db, 'users', id, 'activities'), orderBy('date', 'desc'), limit(200))); subj.acts = s.docs.map(d => ({ id: d.id, ...d.data() })) } catch { subj.acts = [] } })()
+    (async () => { subj.sessions = await listSessions(id) })(),
+    (async () => { try { subj.acts = await listActivities(id) } catch { subj.acts = [] } })()
   ]);
   if (self && me.role === 'aluno') { try { await F.loadMsgs() } catch { } }
   if (self && S().foodDate !== todayKey()) { S().foodDate = todayKey(); S().foods = [] }
@@ -245,15 +260,15 @@ function foodTotal() { if (S().foodDate !== todayKey()) { S().foodDate = todayKe
 /* ============ salvar ============ */
 let saveT = null;
 function saveState() { if (!subj || !subj.self) return; clearTimeout(saveT); saveT = setTimeout(saveStateNow, 1200) }
-function saveStateNow() { clearTimeout(saveT); if (!subj || !subj.self) return; const st = S(), keys = Object.keys(st.mealsDone || {}).sort(); keys.slice(0, Math.max(0, keys.length - 14)).forEach(k => delete st.mealsDone[k]); setDoc(doc(db, 'users', subj.uid, 'data', 'state'), clean(st)).catch(e => { console.warn(e); toast('Não foi possível salvar na nuvem agora.') }) }
+function saveStateNow() { clearTimeout(saveT); if (!subj || !subj.self) return; const st = S(), keys = Object.keys(st.mealsDone || {}).sort(); keys.slice(0, Math.max(0, keys.length - 14)).forEach(k => delete st.mealsDone[k]); upsertRow('user_state', { user_id: subj.uid, state: clean(st) }).catch(e => { console.warn(e); toast('Não foi possível salvar na nuvem agora.') }) }
 function saveSummary() {
-  if (!subj || !subj.self || !db) return; const ss = subj.sessions, acts = subj.acts || [];
+  if (!subj || !subj.self || !sb) return; const ss = subj.sessions, acts = subj.acts || [];
   const days = [...new Set([...ss.map(x => x.day), ...acts.map(a => a.day)].filter(Boolean))].sort().slice(-28);
   const pcts = ss.slice(-6).filter(x => x.plan > 0).map(x => ({ p: Math.min(100, Math.round(100 * (x.sets || 0) / x.plan)) }));
-  setDoc(doc(db, 'users', subj.uid, 'data', 'summary'), clean({ lastDay: days[days.length - 1] || '', days, planned: Math.min(7, subj.plan.days.length), pcts, msgAt: S().lastMsgAt || 0, updatedAt: Date.now() })).catch(() => { });
+  upsertRow('summaries', { user_id: subj.uid, last_day: days[days.length - 1] || '', days, planned: Math.min(7, subj.plan.days.length), pcts, msg_at: S().lastMsgAt || 0, updated_at_ms: Date.now() }).catch(() => { });
 }
-const savePlan = () => setDoc(doc(db, 'users', subj.uid, 'data', 'plan'), clean(subj.plan)).catch(e => toast(errMsg(e)));
-const saveDiet = () => setDoc(doc(db, 'users', subj.uid, 'data', 'diet'), clean(subj.diet)).catch(e => toast(errMsg(e)));
+const savePlan = () => upsertRow('plans', { user_id: subj.uid, days: clean(subj.plan).days }).catch(e => toast(errMsg(e)));
+const saveDiet = () => { const d = clean(subj.diet); return upsertRow('diets', { user_id: subj.uid, meals: d.meals || [], goal: d.goal || 0, guidance: d.guidance || '' }).catch(e => toast(errMsg(e))) };
 
 /* ============ início (aluno) ============ */
 function readLegacy() { try { if (localStorage.getItem('aresLegacyDone')) return null; const x = JSON.parse(localStorage.getItem('aresGymDataV1')); return x && ((x.sessions && x.sessions.length) || (x.weights && x.weights.length)) ? x : null } catch { return null } }
@@ -391,10 +406,10 @@ function doFinish(day, d, entries, vol, total, planned, prs) {
     duration: dur, volume: Math.round(vol), sets: total, plan: planned, prs,
     entries, note: (d && d.note) || ''
   };
-  const ref = doc(collection(db, 'users', subj.uid, 'sessions'));
-  setDoc(ref, clean(sess)).catch(e => toast('Não foi possível salvar na nuvem agora.'));
+  sess.id = newId();
+  insertRows('sessions', [sessionToRow(subj.uid, clean(sess))]).catch(e => toast('Não foi possível salvar na nuvem agora.'));
 
-  subj.sessions.push({ ...sess, id: ref.id });
+  subj.sessions.push(sess);
   delete S().drafts[sel];
 
   // Impede nova conclusão do mesmo treino no mesmo dia
@@ -481,7 +496,7 @@ function renderLibResults() {
 const renderProgress = () => EV.renderProgress();
 async function importData(x) {
   const have = new Set(subj.sessions.map(s => s.date)), fresh = (x.sessions || []).filter(s => s && s.date && Array.isArray(s.entries) && !have.has(s.date));
-  for (let i = 0; i < fresh.length; i += 400) { const b = writeBatch(db); fresh.slice(i, i + 400).forEach(s => { const r = doc(collection(db, 'users', subj.uid, 'sessions')), o = clean({ ...s }); delete o.id; b.set(r, o); subj.sessions.push({ ...o, id: r.id }) }); await b.commit() }
+  for (let i = 0; i < fresh.length; i += 400) { const rows = fresh.slice(i, i + 400).map(s => { const o = clean({ ...s, id: newId() }); subj.sessions.push(o); return sessionToRow(subj.uid, o) }); await insertRows('sessions', rows) }
   subj.sessions.sort((a, b) => a.date.localeCompare(b.date)); const ws = S().weights;
   (x.weights || []).forEach(w => { if (w && w.date && Number(w.weight) && !ws.some(q => q.date === w.date)) ws.push({ date: w.date, weight: Number(w.weight) }) }); ws.sort((a, b) => a.date.localeCompare(b.date));
   const ms = S().measures || (S().measures = []); (x.measures || []).forEach(m => { if (m && m.date && !ms.some(q => q.date === m.date)) ms.push(m) }); ms.sort((a, b) => a.date.localeCompare(b.date));
@@ -570,7 +585,7 @@ function renderSDetail() {
   <div class="card stack"><h3 class="section-title">Treinos recentes</h3>${subj.sessions.slice().reverse().slice(0, 8).map(s => `<div class="meal-row"><div><strong>${esc(s.name)}</strong><small>${new Date(s.date).toLocaleDateString('pt-BR')}${s.volume ? ' · ' + fmt(s.volume, 0) + ' kg' : ''}${s.note ? ' · “' + esc(s.note.slice(0, 60)) + '”' : ''}</small></div><button class="btn small ghost" data-act="viewSession" data-id="${esc(s.id)}">Ver</button></div>`).join('') || '<div class="empty">O aluno ainda não registrou treinos.</div>'}</div>`;
 }
 async function setActive(id, val) {
-  try { await updateDoc(doc(db, 'users', id), { active: val }) } catch (e) { toast(errMsg(e)); return }
+  try { await updateProfile(id, { active: val }) } catch (e) { toast(errMsg(e)); return }
   const u = usersCache.find(x => x.uid === id); if (u) u.active = val; if (subj && subj.uid === id) subj.profile.active = val;
   toast(val ? 'Conta reativada.' : 'Conta desativada.'); closeSheet(); go(page);
 }
@@ -615,18 +630,18 @@ function releaseWake() { try { wl && wl.release(); wl = null } catch { } }
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'hidden') { saveStateNow(); return }
   if (subj && subj.self && Object.values(S().drafts).some(d => d && d.startedAt)) wake();
-  if (me && auth && auth.currentUser) { try { const s = await getDoc(doc(db, 'users', me.uid)); if (s.exists() && s.data().active === false) authFail('Sua conta foi desativada.') } catch { } }
+  if (me && currentUser) { try { const p = await getProfile(me.uid); if (p && p.active === false) authFail('Sua conta foi desativada.') } catch { } }
 });
 
 /* ============ ações (delegação de eventos) ============ */
 const ACT = {
   go: d => { if (subj && !subj.self && ['students', 'professors', 'account', 'library'].includes(d.p)) { stopSubject(); subj = null } go(d.p) },
   closeSheet: () => closeSheet(), closeStudent: () => closeStudent(),
-  authMode: d => renderAuth(d.m), logout: async () => { saveStateNow(); stopSubject(); try { await signOut(auth) } catch { } },
+  authMode: d => renderAuth(d.m), logout: async () => { saveStateNow(); stopSubject(); try { await sb.auth.signOut() } catch { } },
   theme: d => { setTheme(d.t); renderAccount() },
   changePw: async () => {
     const cur = $('pwCur').value, nw = $('pwNew').value, err = $('pwErr'); err.textContent = ''; if (nw.length < 6) { err.textContent = 'A nova senha precisa ter pelo menos 6 caracteres.'; return }
-    try { await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, cur)); await updatePassword(auth.currentUser, nw); $('pwCur').value = ''; $('pwNew').value = ''; toast('Senha atualizada!') } catch (e) { err.textContent = errMsg(e) }
+    try { registering = true; const { error: e1 } = await sb.auth.signInWithPassword({ email: currentUser.email, password: cur }); if (e1) throw e1; const { error: e2 } = await sb.auth.updateUser({ password: nw }); if (e2) throw e2; registering = false; $('pwCur').value = ''; $('pwNew').value = ''; toast('Senha atualizada!') } catch (e) { registering = false; err.textContent = errMsg(e) }
   },
   startToday: () => { const s = suggestedDay(); if (s && !subj.sessions.some(x => x.day === todayKey() && x.name === s.name)) sel = s.id; go('workouts') },
   selDay: d => { sel = d.id; renderWorkouts() },
@@ -670,7 +685,7 @@ const ACT = {
   libFav: () => { lib.favs = !lib.favs; lib.shown = 24; renderLibResults() }, libMore: () => { lib.shown += 24; renderLibResults() },
   retryDB: () => retryDB(() => { buildLibUI(); renderLibResults(); paintLibStatus(); rerender() }),
   viewSession: d => viewSession(d.id),
-  delSession: d => { if (!confirm('Excluir este treino do histórico?')) return; deleteDoc(doc(db, 'users', subj.uid, 'sessions', d.id)).catch(e => toast(errMsg(e))); subj.sessions = subj.sessions.filter(s => s.id !== d.id); saveSummary(); closeSheet(); rerender() },
+  delSession: d => { if (!confirm('Excluir este treino do histórico?')) return; deleteRow('sessions', d.id).catch(e => toast(errMsg(e))); subj.sessions = subj.sessions.filter(s => s.id !== d.id); saveSummary(); closeSheet(); rerender() },
   saveWeight: () => { const v = num($('bodyWeight').value); if (!v || v < 1 || v > 500) { alert('Digite um peso válido em kg.'); return } const k = todayKey(), ex = S().weights.find(w => w.date === k); if (ex) ex.weight = v; else S().weights.push({ date: k, weight: v }); S().weights.sort((a, b) => a.date.localeCompare(b.date)); saveStateNow(); $('bodyWeight').value = ''; renderProgress(); toast('Peso salvo!') },
   undoWeight: () => { S().weights.pop(); saveStateNow(); renderProgress() },
   export: () => { const x = { exportedAt: new Date().toISOString(), sessions: subj.sessions.map(s => { const o = { ...s }; delete o.id; return o }), weights: S().weights, measures: S().measures || [], proteinLog: S().proteinLog }; const url = URL.createObjectURL(new Blob([JSON.stringify(x, null, 2)], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = 'ares-gym-backup-' + todayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000) },
@@ -688,12 +703,12 @@ const ACT = {
   dietGoal: () => openSheet(`<h2>Meta e orientações</h2><div class="field"><label>META DE PROTEÍNA (G POR DIA)</label><input id="gGoal" class="wide-input" type="number" inputmode="numeric" min="0" max="500" value="${proteinGoal()}" placeholder="Ex.: 140"></div><div class="field"><label>ORIENTAÇÕES GERAIS</label><textarea id="gText" class="wide-input" style="min-height:140px" placeholder="Água, horários, suplementos, o que evitar…">${esc(subj.diet.guidance || '')}</textarea></div><button class="btn block" data-act="saveGoalDiet">Salvar</button>`),
   saveGoalDiet: () => { subj.diet.goal = Math.max(0, Math.round(num($('gGoal').value))) || 0; subj.diet.guidance = $('gText').value.trim(); saveDiet(); closeSheet(); renderDiet() },
   newUser: d => newUserSheet(d.role), openStudent: d => { closeSheet(); openStudent(d.id) }, profSheet: d => profSheet(d.id),
-  renameUser: async d => { const n = $('rnName').value.trim(); if (!n) return; try { await updateDoc(doc(db, 'users', d.id), { name: n }) } catch (e) { toast(errMsg(e)); return } const u = usersCache.find(x => x.uid === d.id); if (u) u.name = n; if (subj && subj.uid === d.id) subj.profile.name = n; toast('Nome atualizado.'); closeSheet(); go(page) },
+  renameUser: async d => { const n = $('rnName').value.trim(); if (!n) return; try { await updateProfile(d.id, { name: n }) } catch (e) { toast(errMsg(e)); return } const u = usersCache.find(x => x.uid === d.id); if (u) u.name = n; if (subj && subj.uid === d.id) subj.profile.name = n; toast('Nome atualizado.'); closeSheet(); go(page) },
   toggleUser: d => { const u = usersCache.find(x => x.uid === d.id); if (!u) return; const off = u.active !== false; if (!confirm(off ? `Desativar ${u.name}? A pessoa não conseguirá mais entrar.` : `Reativar ${u.name}?`)) return; setActive(d.id, !off) },
-  resetPw: async d => { const u = usersCache.find(x => x.uid === d.id); try { await sendPasswordResetEmail(auth, u.email); toast('Link enviado para ' + u.email) } catch (e) { toast(errMsg(e)) } },
+  resetPw: async d => { const u = usersCache.find(x => x.uid === d.id); try { const { error } = await sb.auth.resetPasswordForEmail(u.email, { redirectTo: location.origin + location.pathname }); if (error) throw error; toast('Link enviado para ' + u.email) } catch (e) { toast(errMsg(e)) } },
   openTimer: () => timerSheet(), tToggle: () => { ac(); toggleTimer() }, tReset: () => resetTimer(), tDismiss: () => dismissTimer(), tAdd: d => addTime(+d.s), tPreset: d => { ac(); T.label = 'DESCANSO'; T.total = +d.s; T.remaining = +d.s; T.active = true; runTimer() }
 };
-F.init({ db, me: () => me, subj: () => subj, state: () => S(), toast, openSheet, closeSheet, rerender, saveStateNow, saveSummary, findEx, curDay, savePlan, saveDiet, setSel: id => { sel = id }, wake, releaseWake, tone, applyInterval, startTimer: startRest, addPicked });
+F.init({ sb, me: () => me, subj: () => subj, state: () => S(), toast, openSheet, closeSheet, rerender, saveStateNow, saveSummary, findEx, curDay, savePlan, saveDiet, setSel: id => { sel = id }, wake, releaseWake, tone, applyInterval, startTimer: startRest, addPicked });
 EV.init({ subj: () => subj, weekStreak, est1RM, openSheet, toast, saveStateNow });
 Object.assign(ACT, F.ACT, EV.ACT);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const f = ACT[el.dataset.act]; if (f) f(el.dataset, el) });
@@ -720,7 +735,7 @@ document.addEventListener('change', e => {
     touch(); saveState(); updateWP(); if (t.checked && S().settings.autoRest && (ty === 'reps' || ty === 'time') && !midGroup) { ac(); startRest(S().settings.rest) }
   }
   else if (t.id === 'exSel') EV.renderExChart();
-  else if (t.id === 'soloToggle') { setDoc(doc(db, 'meta', 'config'), { soloSignup: t.checked }).then(() => { soloOn = t.checked; toast(t.checked ? 'Cadastro livre ligado.' : 'Cadastro livre desligado.') }).catch(e => { t.checked = !t.checked; toast(errMsg(e)) }) }
+  else if (t.id === 'soloToggle') { sb.from('app_config').upsert({ id: 1, solo_signup: t.checked }).then(({ error }) => { if (error) throw error }).then(() => { soloOn = t.checked; toast(t.checked ? 'Cadastro livre ligado.' : 'Cadastro livre desligado.') }).catch(e => { t.checked = !t.checked; toast(errMsg(e)) }) }
   else if (t.id === 'libEquip') { lib.equip = t.value; lib.shown = 24; renderLibResults() } else if (t.id === 'libLevel') { lib.level = t.value; lib.shown = 24; renderLibResults() }
   else if (t.id === 'setAuto') { S().settings.autoRest = t.checked; saveStateNow() } else if (t.id === 'setRest') { S().settings.rest = +t.value; saveStateNow() }
   else if (t.id === 'importFile') {
@@ -733,10 +748,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet'
 /* ============ início ============ */
 if (!CONFIGURED) { renderAuth('login') }
 else {
-  onAuthStateChanged(auth, async user => {
+  sb.auth.onAuthStateChange(async (event, session) => {
+    const user = session && session.user;
+    currentUser = user || null;
     if (registering) return;
+    if (event === 'PASSWORD_RECOVERY') { renderAuth('reset'); return }
     if (!user) { me = null; stopSubject(); subj = null; dismissTimer(); closeSheet(); await checkAdminExists(); await loadConfig(); await loadInvite(); const m = authMsg; authMsg = ''; renderAuth(invite ? 'invite' : 'login', m); return }
-    await boot(user);
+    if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') await boot(user);
   });
 }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => { }));

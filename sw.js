@@ -1,6 +1,6 @@
-const CACHE = 'ares-gym-v6';
+const CACHE = 'ares-gym-v7';
 const MEDIA = 'ares-media-v1';
-const FILES = ['./', './index.html', './style.css', './app.js', './util.js', './extras.js', './features.js', './evolution.js', './firebase-config.js', './manifest.json', './icon.svg'];
+const FILES = ['./', './index.html', './style.css', './app.js', './util.js', './extras.js', './features.js', './evolution.js', './data.js', './supabase-config.js', './manifest.json', './icon.svg'];
 const MAX_MEDIA = 600;
 
 self.addEventListener('install', e => {
@@ -38,8 +38,8 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Biblioteca de exercícios (GitHub) e SDK do Firebase: usa o cache e atualiza em segundo plano.
-  if (url.hostname === 'raw.githubusercontent.com' || url.hostname === 'www.gstatic.com' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+  // Biblioteca de exercícios (GitHub) e SDK do Supabase: usa o cache e atualiza em segundo plano.
+  if (url.hostname === 'raw.githubusercontent.com' || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(
       caches.open(MEDIA).then(async c => {
         const cached = await c.match(req);
