@@ -207,7 +207,11 @@ export function stopIntervals() { clearInterval(IV.t); IV.t = null }
 /* ============ cardio ============ */
 const mon = () => keyOf(mondayOf(new Date()));
 const actMin = a => num(a.secs) ? num(a.secs) / 60 : num(a.min);
-const cardioGoal = () => { const v = Math.round(num(G().state && G().state.cardioGoalMin)); return v > 0 ? v : 150 };
+// Prescrição do professor: guardada em diets.macros.cardioRx (JSONB que já
+// existe, sem SQL novo). A RLS de diets já permite professor/admin/solo
+// escrever e o aluno ler — aluno com personal não altera a própria meta.
+const cardioRx = () => { const rx = ((G().diet || {}).macros || {}).cardioRx; return rx && num(rx.min) > 0 ? { min: Math.round(num(rx.min)), type: rx.type || '' } : null };
+const cardioGoal = () => { const rx = cardioRx(); if (rx) return rx.min; const v = Math.round(num(G().state && G().state.cardioGoalMin)); return v > 0 ? v : 150 };
 const CARDIO_PRESETS = [['caminhada', 'Caminhada'], ['corrida', 'Corrida'], ['bike', 'Bike'], ['esteira', 'Esteira'], ['escada', 'Escada'], ['eliptico', 'Elíptico'], ['natacao', 'Natação'], ['outro', 'Outro']];
 const GOAL_PRESETS = [10, 20, 30, 45];
 
@@ -237,6 +241,7 @@ const cardioSecs = x => Math.floor(cardioElapsedMs(x) / 1000);
 let pickType = 'caminhada', pickGoal = 30;
 function startSheet() {
   const s = G(); if (!s.self) return;
+  const rx = cardioRx(); if (rx && rx.type) pickType = rx.type;
   if (activeCardioSession()) { openLiveCardio(); return }
   if (C.hasActiveWorkout && C.hasActiveWorkout()) {
     C.openSheet(`<h2>Treino em andamento</h2><p class="muted" style="font-size:13.5px;line-height:1.6">Você já tem um treino de musculação ativo. Conclua ou descarte ele antes de iniciar o cardio — assim os dois não se misturam no histórico.</p><button class="btn block" data-act="closeSheet">Entendi</button>`);
@@ -358,7 +363,7 @@ export function renderCardio() {
   const monday = mondayOf(new Date()), wkStart = keyOf(monday);
   const wk = acts.filter(a => a.day >= wkStart);
   const wkMin = wk.reduce((t, a) => t + actMin(a), 0), wkKm = wk.reduce((t, a) => t + num(a.km), 0);
-  const goal = cardioGoal(), pct = Math.min(100, Math.round(wkMin / goal * 100));
+  const goal = cardioGoal(), pct = Math.min(100, Math.round(wkMin / goal * 100)), rx = cardioRx();
   const L = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], tk = todayKey();
   const perDay = L.map((l, i) => { const d = new Date(monday); d.setDate(d.getDate() + i); const k = keyOf(d); return { l, k, min: acts.filter(a => a.day === k).reduce((t, a) => t + actMin(a), 0) } });
   const maxDay = Math.max(30, ...perDay.map(d => d.min));
@@ -374,7 +379,8 @@ export function renderCardio() {
   ${live ? `<button class="cardio-live-banner" data-act="cardioResume"><span>● ${esc(E.actLabel(live.type))} em andamento · ${E.fmtDur(cardioSecs(live))}${live.runningSince ? '' : ' (pausado)'}</span><strong>Continuar ›</strong></button>` : ''}
   ${self && !live ? `<button class="btn block cardio-bigbtn" data-act="cardioStart">▶ Iniciar cardio</button>` : ''}
   <div class="card stack cardio-week">
-    <div class="row"><h3 class="section-title">Esta semana</h3>${self ? `<button class="btn small ghost" data-act="cardioGoalEdit">Meta: ${goal} min</button>` : `<span class="badge plain">Meta: ${goal} min</span>`}</div>
+    <div class="row"><h3 class="section-title">Esta semana</h3>${self && rx ? `<span class="badge">Meta do professor: ${goal} min</span>` : self ? `<button class="btn small ghost" data-act="cardioGoalEdit">Meta: ${goal} min</button>` : `<button class="btn small ghost" data-act="cardioRxEdit">${rx ? 'Meta prescrita: ' + goal + ' min' : 'Prescrever meta'}</button>`}</div>
+    ${rx && rx.type ? `<p class="diet-rule">${self ? 'Seu professor sugeriu' : 'Tipo sugerido'}: <b>${esc(E.actLabel(rx.type))}</b> · ${goal} min por semana.</p>` : ''}
     <div class="cardio-week-top"><strong>${Math.round(wkMin)} <small>de ${goal} min</small></strong><span>${wkMin >= goal ? 'Meta batida! 🎉' : 'faltam ' + Math.ceil(goal - wkMin) + ' min'} · ${fmt(wkKm, 1)} km · ${wk.length} atividade${wk.length === 1 ? '' : 's'}</span></div>
     <div class="dbar ${wkMin > goal ? 'over' : ''}"><i style="width:${pct}%"></i></div>
     <div class="dweek">${perDay.map(d => `<div class="dweek-day ${d.k === tk ? 'today' : ''}"><span>${d.l}</span><div class="dweek-bar"><i style="height:${Math.round(d.min / maxDay * 100)}%"></i></div><strong>${d.min ? Math.round(d.min) : '·'}</strong><small>${d.min ? 'min' : ''}</small></div>`).join('')}</div>
@@ -393,6 +399,19 @@ function cardioGoalSheet() {
   <div class="cardio-chips">${[60, 90, 120, 150, 180, 240].map(v => `<button class="cardio-chip ${cardioGoal() === v ? 'on' : ''}" data-act="cardioGoalSave" data-v="${v}">${v} min</button>`).join('')}</div>
   <div class="field" style="margin-top:14px"><label>OU DIGITE (MIN/SEMANA)</label><input id="cGoal" class="wide-input" type="number" inputmode="numeric" min="10" max="2000" step="10" value="${esc(cardioGoal())}"></div>
   <button class="btn block" data-act="cardioGoalSave">Salvar meta</button>`);
+}
+let rxType = '';
+function cardioRxSheet(keepMin) {
+  const rx = cardioRx(); if (keepMin === undefined) rxType = rx ? rx.type : '';
+  C.openSheet(`<h2>Prescrever cardio</h2><p class="muted" style="font-size:13px;line-height:1.55">Meta semanal que aparece na tela de cardio do aluno como “meta do professor”. Ele acompanha o progresso, mas não altera a meta.</p>
+  <div class="eyebrow" style="margin:6px 0 8px">MINUTOS POR SEMANA</div>
+  <div class="cardio-chips">${[60, 90, 120, 150, 180, 240].map(v => `<button class="cardio-chip ${rx && rx.min === v ? 'on' : ''}" data-act="cardioRxSave" data-v="${v}">${v} min</button>`).join('')}</div>
+  <div class="field" style="margin-top:14px"><label>OU DIGITE (MIN/SEMANA)</label><input id="rxMin" class="wide-input" type="number" inputmode="numeric" min="10" max="2000" step="10" value="${esc(keepMin !== undefined && keepMin ? keepMin : rx ? rx.min : 150)}"></div>
+  <div class="eyebrow" style="margin:6px 0 8px">TIPO SUGERIDO (OPCIONAL)</div>
+  <div class="cardio-chips"><button class="cardio-chip ${!rxType ? 'on' : ''}" data-act="cardioRxType" data-t="">Qualquer um</button>${CARDIO_PRESETS.map(([k, l]) => `<button class="cardio-chip ${rxType === k ? 'on' : ''}" data-act="cardioRxType" data-t="${esc(k)}">${l}</button>`).join('')}</div>
+  <button class="btn block" data-act="cardioRxSave" style="margin-top:16px">Salvar prescrição</button>
+  ${rx ? '<button class="btn ghost block" data-act="cardioRxClear">Remover prescrição</button>' : ''}
+  <button class="btn ghost block" data-act="closeSheet">Cancelar</button>`);
 }
 function actForm(pre) {
   const day = pre && pre.startISO ? keyOf(new Date(pre.startISO)) : todayKey();
@@ -512,7 +531,7 @@ export const ACT = {
   },
   tplApply: d => {
     const t = tpl.items.find(x => x.id === d.id), s = G(); if (!t) return;
-    if (t.kind === 'diet') { if (s.diet.meals.length && !confirm('Substituir a dieta atual pelo modelo?')) return; s.diet = { ...s.diet, ...clean(t.data), meals: (t.data.meals || []).map(m => ({ ...m, id: uid() })) }; C.saveDiet(); C.closeSheet(); C.rerender(); C.toast('Modelo aplicado!'); return }
+    if (t.kind === 'diet') { if (s.diet.meals.length && !confirm('Substituir a dieta atual pelo modelo?')) return; const td = clean(t.data); if (td.macros) delete td.macros.cardioRx; s.diet = { ...s.diet, ...td, meals: (t.data.meals || []).map(m => ({ ...m, id: uid() })) }; C.saveDiet(); C.closeSheet(); C.rerender(); C.toast('Modelo aplicado!'); return }
     const days = t.kind === 'day' ? [reId(t.data)] : t.data.days.map(reId); s.plan.days.push(...days); C.setSel(days[0].id); C.savePlan(); C.closeSheet(); C.rerender(); C.toast('Modelo aplicado!');
   },
   tplDel: d => { if (!confirm('Excluir este modelo?')) return; const k = (tpl.items.find(x => x.id === d.id) || {}).kind; tpl.items = tpl.items.filter(x => x.id !== d.id); saveTpl(); tplSheet(k === 'diet' ? 'diet' : 'workout') },
@@ -538,6 +557,10 @@ export const ACT = {
   cardioKmSave: () => { const x = activeCardioSession(); if (!x) return; const v = num($('clKmInput').value); if (v < 0 || v > 1000) { alert('Digite a distância em km, ex.: 3,2'); return } x.km = Math.round(v * 100) / 100; saveCardioSession(x); $('clEdit').classList.add('hidden'); paintLive() },
   cardioFinish: () => finishLiveCardio(), cardioCancel: () => cancelLiveCardio(),
   cardioGoalEdit: () => cardioGoalSheet(),
+  cardioRxEdit: () => cardioRxSheet(),
+  cardioRxType: d => { rxType = d.t || ''; cardioRxSheet(num(($('rxMin') || {}).value) || '') },
+  cardioRxSave: d => { const v = Math.round(num(d && d.v) || num(($('rxMin') || {}).value)); if (!v || v < 10 || v > 2000) { alert('Informe uma meta entre 10 e 2.000 min por semana.'); return } const s = G(); s.diet.macros = { ...(s.diet.macros || {}), cardioRx: { min: v, type: rxType || '' } }; C.saveDiet(); C.closeSheet(); renderCardio(); C.toast('Meta prescrita: ' + v + ' min/semana' + (rxType ? ' de ' + E.actLabel(rxType).toLowerCase() : '') + '.') },
+  cardioRxClear: () => { const s = G(); const m = { ...(s.diet.macros || {}) }; delete m.cardioRx; s.diet.macros = m; C.saveDiet(); C.closeSheet(); renderCardio(); C.toast('Prescrição removida. O aluno volta à meta dele.') },
   cardioGoalSave: d => { const v = Math.round(num(d && d.v) || num(($('cGoal') || {}).value)); if (!v || v < 10 || v > 2000) { alert('Informe uma meta entre 10 e 2.000 min por semana.'); return } C.state().cardioGoalMin = v; C.saveStateNow(); C.closeSheet(); renderCardio(); C.toast('Meta semanal: ' + v + ' min de cardio.') },
   actNew: () => actForm(null), actImport: () => $('trackFile').click(), actView: d => actView(d.id),
   actSave: () => {
