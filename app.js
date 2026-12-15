@@ -215,7 +215,7 @@ function setTheme(t) { document.documentElement.dataset.theme = t; try { localSt
 
 /* ============ login ============ */
 function renderAuth(mode = 'login', msg = '', ok = '') {
-  showScreen('auth'); const c = $('authCard'); let h = '<div class="logo">A</div>';
+  showScreen('auth'); const c = $('authCard'); let h = '<div class="logo"><img src="icon.svg" alt="" aria-hidden="true"></div>';
   if (!CONFIGURED) {
     h += `<div><h1>Falta configurar</h1></div><p class="sub">O site já está pronto, mas ainda não está ligado ao Supabase (o banco de dados com os logins).</p><div class="auth-ok">${CFG_ERR ? esc(CFG_ERR) : 'Siga o passo a passo do arquivo <b>SUPABASE.md</b> e cole a URL e a chave pública em <b>supabase-config.js</b>. Leva uns 10 minutos.'}</div>`;
   } else if (mode === 'login') {
@@ -403,7 +403,7 @@ function renderNav() { $('navInner').innerHTML = navItems().map(([p, i, l]) => `
 function renderHeader() {
   const h = $('hdr');
   if (subj && !subj.self) { h.innerHTML = `<button class="back" data-act="closeStudent">${ic('back', 18)}Voltar</button><div class="hdr-mid"><small>Aluno</small><strong>${esc(subj.profile.name)}</strong></div><span style="width:40px"></span>`; return }
-  h.innerHTML = `<div class="brand"><div class="logo">A</div><div><h1>ARES GYM</h1><p>${ROLE[me.role]}</p></div></div><div class="head-right">${selfRole(me.role) ? `<button class="icon-btn" data-act="openTimer" aria-label="Cronômetro de descanso">${ic('timer', 19)}</button>` : ''}<button class="avatar" data-act="go" data-p="account" aria-label="Minha conta">${esc(initial(me.name))}</button></div>`;
+  h.innerHTML = `<div class="brand"><div class="logo"><img src="icon.svg" alt="" aria-hidden="true"></div><div><h1>ARES GYM</h1><p>${ROLE[me.role]}</p></div></div><div class="head-right">${selfRole(me.role) ? `<button class="icon-btn" data-act="openTimer" aria-label="Cronômetro de descanso">${ic('timer', 19)}</button>` : ''}<button class="avatar" data-act="go" data-p="account" aria-label="Minha conta">${esc(initial(me.name))}</button></div>`;
 }
 const RENDER = { home: () => renderHome(), workouts: () => renderWorkouts(), diet: () => renderDiet(), progress: () => renderProgress(), library: () => enterLibrary(), cardio: () => F.renderCardio(), students: () => openStudentsPage(), professors: () => renderProfessors(), finance: () => openFinancePage(), sdetail: () => renderSDetail(), account: () => renderAccount() };
 function go(p) {
@@ -1032,7 +1032,7 @@ function renderBillingBanner() {
 function showBillingBlocked() {
   showScreen('auth');
   const adminPayee = me.role !== 'aluno';
-  $('authCard').innerHTML = `<div class="logo">A</div><div><h1>Acesso pausado</h1></div>
+  $('authCard').innerHTML = `<div class="logo"><img src="icon.svg" alt="" aria-hidden="true"></div><div><h1>Acesso pausado</h1></div>
   <p class="sub">Sua mensalidade de <b>${money(mySub.amount)}</b> venceu em <b>${fmtDateKey(mySub.nextDue)}</b> e o prazo de tolerância acabou, então o acesso ao ARES GYM está pausado. Seus treinos e dados estão guardados — assim que o pagamento for confirmado, o acesso volta na hora.</p>
   ${adminPayee
     ? `<a class="btn block" href="https://wa.me/5519997104284?text=${encodeURIComponent('Olá! Quero regularizar minha mensalidade do ARES GYM.')}" target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a>

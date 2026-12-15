@@ -105,12 +105,18 @@ function shareStats() {
 }
 
 
+const logoImg = new Image(); logoImg.src = 'icon.svg';
+function drawLogo(x) {
+  x.save(); x.beginPath(); x.roundRect(72, 72, 104, 104, 26); x.clip();
+  if (logoImg.complete && logoImg.naturalWidth) x.drawImage(logoImg, 72, 72, 104, 104);
+  else { x.fillStyle = '#000'; x.fillRect(72, 72, 104, 104); x.fillStyle = '#fff'; x.font = '900 68px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('A', 124, 148); }
+  x.restore();
+}
 // Fundo + logo + rodapé comuns aos cartões compartilháveis (1080×1350).
 function drawBrand(x, W, H) {
   x.fillStyle = '#09090b'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#a3e635'; x.fillRect(0, 0, W, 14);
-  x.fillStyle = '#a3e635'; x.beginPath(); x.roundRect(72, 72, 104, 104, 26); x.fill();
-  x.fillStyle = '#09090b'; x.font = '900 68px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('A', 124, 148);
+  drawLogo(x);
   x.textAlign = 'left'; x.fillStyle = '#fafafa'; x.font = '800 54px system-ui, sans-serif'; x.fillText('ARES GYM', 208, 128);
   x.fillStyle = '#a1a1aa'; x.font = '500 30px system-ui, sans-serif'; x.fillText('Treino · Dieta · Evolução', 210, 172);
   x.fillStyle = '#71717a'; x.font = '500 28px system-ui, sans-serif';
@@ -296,8 +302,7 @@ function drawCardioCard(a, showName) {
   const x = cv.getContext('2d');
   x.fillStyle = '#0a0a0c'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#f5f5f7'; x.fillRect(0, 0, W, 14);
-  x.beginPath(); x.roundRect(72, 72, 104, 104, 26); x.fill();
-  x.fillStyle = '#0a0a0c'; x.font = '900 68px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('A', 124, 148);
+  drawLogo(x);
   x.textAlign = 'left'; x.fillStyle = '#fafafa'; x.font = '800 54px system-ui, sans-serif'; x.fillText('ARES GYM', 208, 128);
   x.fillStyle = '#a1a1aa'; x.font = '500 30px system-ui, sans-serif'; x.fillText('Treino · Dieta · Evolução', 210, 172);
   x.fillStyle = '#71717a'; x.font = '500 28px system-ui, sans-serif'; x.fillText('@treinecom.ares', 72, H - 64);
