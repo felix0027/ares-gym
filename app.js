@@ -5,6 +5,7 @@ import * as E from './extras.js';
 import * as F from './features.js';
 import * as EV from './evolution.js';
 import * as F3 from './fase3.js';
+import * as FD from './foods.js';
 
 window.__ares = 1;
 // cliente Supabase e configuração vivem em data.js / supabase-config.js
@@ -803,11 +804,87 @@ function renderDiet() {
   $('dSub').textContent = self ? (edit ? 'Veja o dia, marque as refeições e registre proteína e água.' : 'Marque as refeições feitas e acompanhe suas metas do dia.') : 'Resumo do dia do aluno e edição da dieta. Ele vê na hora.';
   let h = dietTodayHTML(self, edit);
   if (D.guidance) h += `<div class="card stack"><div class="eyebrow">${self && edit ? 'ORIENTAÇÕES' : 'ORIENTAÇÕES DO PROFESSOR'}</div><p style="font-size:13.5px;line-height:1.65;white-space:pre-wrap">${esc(D.guidance)}</p></div>`;
-  h += edit ? `<div class="footer-actions"><button class="btn small secondary" data-act="addMeal">+ Refeição</button><button class="btn small ghost" data-act="dietGoal">Meta e orientações</button><button class="btn small ghost" data-act="tplOpen" data-k="diet">Modelos</button></div>` : '';
+  h += `<div class="footer-actions">${edit ? `<button class="btn small secondary" data-act="addMeal">+ Refeição</button><button class="btn small ghost" data-act="dietGoal">Meta e orientações</button><button class="btn small ghost" data-act="tplOpen" data-k="diet">Modelos</button>` : ''}<button class="btn small ghost" data-act="shopOpen">🛒 Lista de compras</button></div>`;
   h += `<div class="eyebrow" style="margin-top:4px">REFEIÇÕES DO DIA</div>`;
-  h += mealsSorted().map(m => `<div class="card mealcard ${done.includes(m.id) ? 'done' : ''}"><div class="top"><div><div class="mtime">${esc(m.time || '')}</div><h3>${esc(m.name)}</h3></div><div style="display:flex;gap:8px;align-items:center">${self ? `<button class="btn small meal-check ${done.includes(m.id) ? 'secondary' : ''}" data-act="mealDone" data-id="${esc(safeId(m.id))}" aria-label="${done.includes(m.id) ? 'Desmarcar' : 'Marcar feita'}: ${esc(m.name)}">${done.includes(m.id) ? 'Feita ✓' : 'Feita?'}</button>` : `<span class="badge${done.includes(m.id) ? '' : ' off'}">${done.includes(m.id) ? 'Feita ✓' : 'Pendente'}</span>`}${edit ? `<div class="minirow"><button data-act="editMeal" data-id="${esc(safeId(m.id))}" aria-label="Editar">✎</button><button data-act="delMeal" data-id="${esc(safeId(m.id))}" aria-label="Remover">×</button></div>` : ''}</div></div><ul>${(m.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul>${macrosTxt(mealMacros(m)) ? `<div class="note">${macrosTxt(mealMacros(m))}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</div>`).join('');
+  h += mealsSorted().map(m => `<div class="card mealcard ${done.includes(m.id) ? 'done' : ''}"><div class="top"><div><div class="mtime">${esc(m.time || '')}</div><h3>${esc(m.name)}</h3></div><div style="display:flex;gap:8px;align-items:center">${self ? `<button class="btn small meal-check ${done.includes(m.id) ? 'secondary' : ''}" data-act="mealDone" data-id="${esc(safeId(m.id))}" aria-label="${done.includes(m.id) ? 'Desmarcar' : 'Marcar feita'}: ${esc(m.name)}">${done.includes(m.id) ? 'Feita ✓' : 'Feita?'}</button>` : `<span class="badge${done.includes(m.id) ? '' : ' off'}">${done.includes(m.id) ? 'Feita ✓' : 'Pendente'}</span>`}${edit ? `<div class="minirow"><button data-act="editMeal" data-id="${esc(safeId(m.id))}" aria-label="Editar">✎</button><button data-act="delMeal" data-id="${esc(safeId(m.id))}" aria-label="Remover">×</button></div>` : ''}</div></div><ul>${(m.items || []).map((i, ix) => { const sw = swapToday(m.id, ix); return `<li>${sw ? `<span><strong>${esc(sw)}</strong> <small class="swap-note">(troca de hoje · no lugar de ${esc(i)})</small></span>` : esc(i)}</li>` }).join('')}</ul>${macrosTxt(mealMacros(m)) ? `<div class="note">${macrosTxt(mealMacros(m))}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}${(m.items || []).length ? `<button class="btn small ghost swap-btn" data-act="swapOpen" data-id="${esc(safeId(m.id))}">⇄ Trocar alimento</button>` : ''}</div>`).join('');
   if (!D.meals.length) h += `<div class="empty">${edit ? 'Nenhuma refeição cadastrada. Toque em “+ Refeição” ou use um modelo.' : 'Seu professor ainda não montou a sua dieta.'}</div>`;
   $('dietPlan').innerHTML = h; $('dietTracker').classList.toggle('hidden', !self); if (self) renderTracker();
+}
+/* ============ trocas equivalentes + lista de compras (Fase 3) ============ */
+// Troca "só de hoje" do aluno com personal: fica no aparelho, não altera a
+// dieta do professor. Professor/admin/solo podem salvar a troca na dieta.
+const swapKey = () => 'aresSwapToday:' + subj.uid + ':' + todayKey();
+const swapMap = () => { try { return JSON.parse(localStorage.getItem(swapKey())) || {} } catch { return {} } };
+const swapToday = (mealId, ix) => swapMap()[mealId + ':' + ix] || '';
+let swapCtx = null; // { mealId, ix (-1 = manual), foodId, grams }
+function swapSheet(mealId) {
+  const m = subj.diet.meals.find(x => x.id === mealId); if (!m) return;
+  swapCtx = { mealId, ix: -1, foodId: '', grams: 0 };
+  const edit = subj.canEdit;
+  openSheet(`<h2>Trocar alimento</h2><p class="muted" style="font-size:13px;line-height:1.55">${esc(m.name)} — escolha um item e veja equivalentes com a quantidade calculada. ${edit ? 'Você pode <b>salvar a troca na dieta</b>.' : 'A troca vale <b>só para hoje, neste aparelho</b> — a dieta do professor não muda.'} Valores médios, estimativa.</p>
+  <div class="stack">${(m.items || []).map((i, ix) => { const p = FD.parseItem(i); return `<button class="urow swap-item" data-act="swapPick" data-ix="${ix}"><div class="uinfo"><strong>${esc(i)}</strong><small>${p.food ? esc(p.food.name) + ' · ≈ ' + p.grams + ' g · ' + FD.macrosOf(p.food, p.grams).p + ' g proteína · ' + FD.macrosOf(p.food, p.grams).kcal + ' kcal' : 'Não reconhecido na base — use a busca manual abaixo'}</small></div><span>⇄</span></button>` }).join('')}</div>
+  <div class="eyebrow" style="margin-top:8px">OU DIGITE UM ALIMENTO</div>
+  <div class="two"><div class="field"><label>ALIMENTO</label><select id="swFood" class="sel">${FD.FOODS.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
+  <div class="field"><label>QUANTIDADE (G)</label><input id="swGrams" class="wide-input" type="number" inputmode="numeric" min="5" max="2000" step="5" placeholder="Ex.: 150"></div></div>
+  <button class="btn secondary block" data-act="swapManual">Ver equivalentes</button>
+  <div id="swapResults" class="stack"></div>
+  <button class="btn ghost block" data-act="closeSheet">Fechar</button>`);
+}
+function swapResultsHTML(food, grams) {
+  const eqs = FD.equivalents(food, grams), base = FD.macrosOf(food, grams), edit = subj.canEdit;
+  if (!eqs.length) return '<div class="empty">Sem equivalentes para essa quantidade.</div>';
+  return `<div class="eyebrow">NO LUGAR DE ${esc(food.name.toUpperCase())} · ${grams} G (${base.p} G PROTEÍNA · ${base.kcal} KCAL)</div>
+  <p class="diet-rule">Equivalentes mantendo ${food.group === 'protein' ? 'a proteína' : 'as calorias'} — quantidade já calculada:</p>` +
+    eqs.map((e, i) => `<div class="swap-eq"><div class="uinfo"><strong>${esc(e.food.name)}</strong><small>${FD.qtyText(e)} · ${e.macros.p} g proteína · ${e.macros.kcal} kcal</small></div><button class="btn small ${edit ? '' : 'secondary'}" data-act="swapApply" data-i="${i}">${edit ? (swapCtx.ix >= 0 ? 'Salvar na dieta' : 'Adicionar à refeição') : (swapCtx.ix >= 0 ? 'Usar hoje' : 'Entendi')}</button></div>`).join('');
+}
+let swapEqs = [];
+function paintSwap(food, grams) { swapEqs = FD.equivalents(food, grams); const box = $('swapResults'); if (box) box.innerHTML = swapResultsHTML(food, grams) }
+const shopKey = () => 'aresShop:' + subj.uid;
+const shopChecked = () => { try { return new Set(JSON.parse(localStorage.getItem(shopKey())) || []) } catch { return new Set() } };
+function shopSheet() {
+  const items = FD.shoppingList(subj.diet.meals), checked = shopChecked();
+  openSheet(`<h2>Lista de compras</h2><p class="muted" style="font-size:13px;line-height:1.55">Gerada das refeições da dieta (quantidades por dia, estimativa). Marque o que já pegou — fica salvo neste aparelho.</p>
+  <div class="stack" id="shopList">${items.map(i => `<button class="shop-item ${checked.has(i.key) ? 'on' : ''}" data-act="shopToggle" data-k="${esc(i.key)}" aria-pressed="${checked.has(i.key)}"><span class="shop-check">${checked.has(i.key) ? '☑' : '☐'}</span><span class="uinfo"><strong>${esc(i.label)}</strong><small>${esc(i.detail)}</small></span></button>`).join('') || '<div class="empty">A dieta ainda não tem refeições.</div>'}</div>
+  <div class="footer-actions"><button class="btn secondary" data-act="shopCopy">Copiar lista</button><button class="btn" data-act="shopShare">Compartilhar</button></div>
+  <button class="btn ghost block" data-act="shopClear">Desmarcar tudo</button>
+  <button class="btn ghost block" data-act="closeSheet">Fechar</button>`);
+}
+const shopTextNow = () => FD.shoppingText(FD.shoppingList(subj.diet.meals), shopChecked());
+function copyText(t, ok) {
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(ok)).catch(() => toast('Não consegui copiar neste aparelho.'));
+}
+
+/* ============ painel de adesão 7 dias (professor/admin) ============ */
+function adherenceHTML() {
+  const D = subj.diet, goals = dietGoals(), st = S(), tk = todayKey();
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i); const k = keyOf(d);
+    const md = doneIdsOn(k).filter(id => D.meals.some(m => m.id === id)).length;
+    const pr = macrosOn(k).protein, water = num((st.waterLog || {})[k]);
+    const cardio = (subj.acts || []).filter(a => a.day === k).reduce((t, a) => t + (num(a.secs) ? num(a.secs) / 60 : num(a.min)), 0);
+    const treinos = subj.sessions.filter(s => s.day === k).length;
+    days.push({ k, md, pr, water, cardio, treinos, any: md > 0 || pr > 0 || water > 0 || cardio > 0 || treinos > 0 });
+  }
+  const sum = f => days.reduce((t, d) => t + f(d), 0);
+  const mealsPossible = D.meals.length * 7, mealsDone = sum(d => d.md);
+  const proteinDays = days.filter(d => goals.protein && d.pr >= goals.protein * 0.9).length;
+  const waterAvg = Math.round(sum(d => d.water) / 7), cardioMin = Math.round(sum(d => d.cardio));
+  const rx = (D.macros || {}).cardioRx, cardioGoal = (rx && num(rx.min)) || num(st.cardioGoalMin) || 150;
+  const treinos = sum(d => d.treinos);
+  let silent = 0; for (let i = days.length - 1; i >= 0 && !days[i].any; i--) silent++;
+  const row = (label, val, sub) => `<div class="adh-row"><span>${label}</span><strong>${val}</strong><small>${sub}</small></div>`;
+  return `<div class="card stack adh"><div class="row"><h3 class="section-title">Adesão · últimos 7 dias</h3>${silent >= 3 ? `<span class="badge warn">Sem registros há ${silent} dias</span>` : '<span class="badge">Registrando</span>'}</div>
+  ${silent >= 3 ? `<p class="muted" style="font-size:13px;line-height:1.55">Nada registrado nos últimos ${silent} dias (refeição, proteína, água, cardio ou treino). Vale um recado para saber se está tudo bem.</p>` : ''}
+  <div class="adh-grid">
+  ${row('Refeições marcadas', mealsPossible ? mealsDone + '/' + mealsPossible : '—', mealsPossible ? Math.round(mealsDone / mealsPossible * 100) + '% da dieta' : 'sem dieta montada')}
+  ${row('Proteína na meta', proteinDays + '/7 dias', 'meta ' + fmt(goals.protein, 0) + ' g/dia')}
+  ${row('Água (média/dia)', fmt(waterAvg, 0) + ' ml', 'meta ' + fmt(waterGoalMl(), 0) + ' ml')}
+  ${row('Cardio na semana', cardioMin + ' min', 'meta ' + cardioGoal + ' min' + (rx ? ' (prescrita)' : '') + ' · ' + Math.min(999, Math.round(cardioMin / cardioGoal * 100)) + '%')}
+  ${row('Treinos feitos', treinos, 'nos últimos 7 dias')}
+  </div>
+  <div class="adh-days">${days.map(d => `<span class="${d.any ? 'on' : ''}${d.k === tk ? ' today' : ''}" title="${d.k}">${'DSTQQSS'[parseKey(d.k).getDay()]}</span>`).join('')}</div>
+  <p class="diet-rule">Bolinha cheia = dia com algum registro. Dias passados usam a dieta atual como referência.</p></div>`;
 }
 function renderTracker() {
   const st = S();
@@ -887,6 +964,7 @@ function renderSDetail() {
   const u = subj.profile, ws = weekStats(), last = subj.sessions[subj.sessions.length - 1], tk = todayKey();
   $('sdetailBody').innerHTML = `<div class="card stack"><div class="profile"><div class="avatar lg">${esc(initial(u.name))}</div><div><h2>${esc(u.name)}</h2><p>${esc(loginOf(u.email))}</p>${badge(u)}</div></div></div>
   <div class="stats"><div class="stat"><div class="label">TREINOS</div><div class="value">${subj.sessions.length}</div><div class="sub">${ws.n} nesta semana</div></div><div class="stat"><div class="label">ÚLTIMO TREINO</div><div class="value" style="font-size:20px;margin-top:14px">${last ? ago(last.date) : '—'}</div><div class="sub">${last ? esc(last.name.split(' · ')[0]) : 'sem registros'}</div></div></div>
+  ${adherenceHTML()}
   ${u.role === 'aluno' ? `<button class="urow" data-act="chatOpen"><div class="avatar">R</div><div class="uinfo"><strong>Recados</strong><small>Enviar mensagem para ${esc(String(u.name).split(' ')[0])}</small></div>${ic('chevron', 18)}</button>` : ''}
   <div class="card stack"><h3 class="section-title">Gerenciar aluno</h3><div class="field"><label>NOME</label><div class="row" style="gap:8px"><input id="rnName" class="wide-input" value="${esc(u.name)}"><button class="btn secondary small" data-act="renameUser" data-id="${esc(safeId(subj.uid))}">Salvar</button></div></div><button class="btn ${u.active === false ? '' : 'secondary'} block" data-act="toggleUser" data-id="${esc(safeId(subj.uid))}">${u.active === false ? 'Reativar aluno' : 'Desativar aluno'}</button><p class="notice">Desativado, o aluno não consegue entrar. Treinos e histórico são mantidos.</p></div>
   <div class="card stack"><h3 class="section-title">Treinos recentes</h3>${subj.sessions.slice().reverse().slice(0, 8).map(s => `<div class="meal-row"><div><strong>${esc(s.name)}</strong><small>${new Date(s.date).toLocaleDateString('pt-BR')}${s.volume ? ' · ' + fmt(s.volume, 0) + ' kg' : ''}${s.note ? ' · “' + esc(s.note.slice(0, 60)) + '”' : ''}</small></div><button class="btn small ghost" data-act="viewSession" data-id="${esc(s.id)}">Ver</button></div>`).join('') || '<div class="empty">O aluno ainda não registrou treinos.</div>'}</div>`;
@@ -1205,11 +1283,33 @@ const ACT = {
   waterGoal: () => openSheet(`<h2>Meta de água</h2><p class="muted" style="font-size:13px;line-height:1.55">Quanto você quer beber por dia? Cada copo conta 250 ml.</p><div class="quick-row">${[1500, 2000, 2500, 3000].map(v => `<button class="btn secondary" data-act="saveWaterGoal" data-ml="${v}">${fmt(v, 0)} ml</button>`).join('')}</div><div class="field"><label>OU DIGITE (ML/DIA)</label><input id="wGoal" class="wide-input" type="number" inputmode="numeric" min="250" max="10000" step="250" value="${esc(waterGoalMl())}"></div><button class="btn block" data-act="saveWaterGoal">Salvar meta</button>`),
   saveWaterGoal: d => { const v = Math.round(num(d && d.ml) || num(($('wGoal') || {}).value)); if (!v || v < 250 || v > 10000) { alert('Informe uma meta entre 250 e 10.000 ml.'); return } S().waterGoal = v; saveStateNow(); closeSheet(); renderDiet(); toast('Meta de água: ' + fmt(v, 0) + ' ml/dia.') },
   mealDone: d => { const tk = todayKey(), md = S().mealsDone || (S().mealsDone = {}), a = md[tk] || (md[tk] = []), i = a.indexOf(d.id); if (i >= 0) a.splice(i, 1); else a.push(d.id); saveStateNow(); renderDiet() },
+  swapOpen: d => swapSheet(d.id),
+  swapPick: d => { const m = subj.diet.meals.find(x => x.id === swapCtx.mealId); if (!m) return; const p = FD.parseItem((m.items || [])[+d.ix]); if (!p.food) { toast('Esse item não está na base — use a busca manual abaixo.'); return } swapCtx.ix = +d.ix; swapCtx.foodId = p.food.id; swapCtx.grams = p.grams; paintSwap(p.food, p.grams) },
+  swapManual: () => { const food = FD.foodById($('swFood').value), grams = Math.round(num($('swGrams').value)); if (!food || grams < 5 || grams > 2000) { alert('Escolha o alimento e a quantidade em gramas (5 a 2.000).'); return } swapCtx.ix = -1; swapCtx.foodId = food.id; swapCtx.grams = grams; paintSwap(food, grams) },
+  swapApply: d => {
+    const e = swapEqs[+d.i]; if (!e || !swapCtx) return;
+    const text = e.grams + 'g de ' + e.food.name.toLowerCase();
+    if (subj.canEdit) {
+      const m = subj.diet.meals.find(x => x.id === swapCtx.mealId); if (!m) return;
+      m.items = m.items || [];
+      if (swapCtx.ix >= 0) m.items[swapCtx.ix] = text; else m.items.push(text);
+      saveDiet(); closeSheet(); renderDiet(); toast('Troca salva na dieta: ' + text + '.');
+    } else if (swapCtx.ix >= 0) {
+      const map = swapMap(); map[swapCtx.mealId + ':' + swapCtx.ix] = text;
+      try { localStorage.setItem(swapKey(), JSON.stringify(map)) } catch { }
+      closeSheet(); renderDiet(); toast('Troca de hoje anotada: ' + text + '. A dieta do professor não mudou.');
+    } else closeSheet();
+  },
+  shopOpen: () => shopSheet(),
+  shopToggle: d => { const set = shopChecked(); set.has(d.k) ? set.delete(d.k) : set.add(d.k); try { localStorage.setItem(shopKey(), JSON.stringify([...set])) } catch { } shopSheet() },
+  shopClear: () => { try { localStorage.removeItem(shopKey()) } catch { } shopSheet() },
+  shopCopy: () => copyText(shopTextNow(), 'Lista copiada!'),
+  shopShare: () => { const t = shopTextNow(); if (navigator.share) navigator.share({ title: 'Lista de compras — ARES GYM', text: t }).catch(() => { }); else copyText(t, 'Lista copiada!') },
   addMeal: () => mealSheet(''), editMeal: d => mealSheet(d.id),
   saveMeal: d => { const name = $('mName').value.trim(); if (!name) { alert('Digite o nome da refeição.'); return } const macros = {}; MACROS.forEach(([k]) => { const v = num($('mMac_' + k).value); if (v > 0) macros[k] = Math.round(v) }); const m = { id: d.id || uid(), time: $('mTime').value || '', name, items: $('mItems').value.split('\n').map(s => s.trim()).filter(Boolean), note: $('mNote').value.trim(), macros }; const a = subj.diet.meals, i = a.findIndex(x => x.id === m.id); if (i >= 0) a[i] = m; else a.push(m); saveDiet(); closeSheet(); renderDiet() },
   delMeal: d => { if (!confirm('Remover esta refeição?')) return; subj.diet.meals = subj.diet.meals.filter(m => m.id !== d.id); saveDiet(); renderDiet() },
   dietGoal: () => openSheet(`<h2>Metas e orientações</h2><div class="field"><label>META DE PROTEÍNA (G POR DIA)</label><input id="gGoal" class="wide-input" type="number" inputmode="numeric" min="0" max="500" value="${esc(proteinGoal())}" placeholder="Ex.: 140"></div><div class="macro-grid">${[['kcal', 'KCAL / DIA'], ['carbs', 'CARBOIDRATO (G/DIA)'], ['fat', 'GORDURA (G/DIA)']].map(([k, l]) => `<div class="field"><label>${l}</label><input id="gMac_${k}" class="wide-input" type="number" inputmode="numeric" min="0" value="${num((subj.diet.macros || {})[k]) || ''}" placeholder="Opcional"></div>`).join('')}</div><div class="field"><label>ORIENTAÇÕES GERAIS</label><textarea id="gText" class="wide-input" style="min-height:140px" placeholder="Água, horários, suplementos, o que evitar…">${esc(subj.diet.guidance || '')}</textarea></div><button class="btn block" data-act="saveGoalDiet">Salvar</button>`),
-  saveGoalDiet: () => { subj.diet.goal = Math.max(0, Math.round(num($('gGoal').value))) || 0; subj.diet.macros = {}; ['kcal', 'carbs', 'fat'].forEach(k => { const v = Math.round(num($('gMac_' + k).value)); if (v > 0) subj.diet.macros[k] = v }); subj.diet.guidance = $('gText').value.trim(); saveDiet(); closeSheet(); renderDiet() },
+  saveGoalDiet: () => { subj.diet.goal = Math.max(0, Math.round(num($('gGoal').value))) || 0; const rx = (subj.diet.macros || {}).cardioRx; subj.diet.macros = rx ? { cardioRx: rx } : {}; ['kcal', 'carbs', 'fat'].forEach(k => { const v = Math.round(num($('gMac_' + k).value)); if (v > 0) subj.diet.macros[k] = v }); subj.diet.guidance = $('gText').value.trim(); saveDiet(); closeSheet(); renderDiet() },
   newUser: d => newUserSheet(d.role),
   cuPassToggle: (d, el) => { const i = $('cuPass'); if (!i) return; i.type = i.type === 'password' ? 'text' : 'password'; el.textContent = i.type === 'password' ? 'Mostrar' : 'Ocultar' },
   cuPassGen: () => { const i = $('cuPass'); if (!i) return; const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%'; const buf = new Uint32Array(14); crypto.getRandomValues(buf); i.value = [...buf].map(n => chars[n % chars.length]).join(''); i.type = 'text'; toast('Senha forte gerada — copie e passe para a pessoa.') }, openStudent: d => { closeSheet(); openStudent(d.id) }, profSheet: d => profSheet(d.id),

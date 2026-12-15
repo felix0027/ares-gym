@@ -834,3 +834,22 @@ h1,h2,h3{text-wrap:balance}
 .cl-edit{display:grid;grid-template-columns:1fr auto;gap:8px}
 .cl-edit.hidden{display:none}
 .cl-hint{color:#71717a;font-size:12px;line-height:1.55;text-align:center;margin:0}
+/* Fase 3 — trocas, compras, adesão (mono premium) */
+.swap-btn{min-height:48px;margin-top:10px}
+.swap-note{color:#8e8e96;font-size:11.5px}
+.swap-item{min-height:60px;text-align:left}
+.swap-eq{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#101013;border:1px solid #26262c;border-radius:16px;padding:14px}
+.swap-eq .btn{min-height:52px;white-space:nowrap}
+.shop-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#101013;border:1px solid #26262c;border-radius:16px;padding:14px;color:#f5f5f7;cursor:pointer;min-height:60px}
+.shop-item .shop-check{font-size:22px;line-height:1}
+.shop-item.on{opacity:.55}.shop-item.on strong{text-decoration:line-through}
+.adh-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.adh-row{background:#101013;border:1px solid #26262c;border-radius:16px;padding:12px 14px;display:grid;gap:2px}
+.adh-row span{font-size:11px;font-weight:800;letter-spacing:.08em;color:#8e8e96;text-transform:uppercase}
+.adh-row strong{font-size:20px;font-weight:850;letter-spacing:-.02em}
+.adh-row small{font-size:11.5px;color:#a1a1aa}
+.adh-days{display:flex;gap:8px}
+.adh-days span{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1px solid #34343c;color:#8e8e96;font-size:12px;font-weight:800}
+.adh-days span.on{background:#f5f5f7;color:#0a0a0c;border-color:#f5f5f7}
+.adh-days span.today{outline:2px solid #8e8e96;outline-offset:2px}
+@media(max-width:420px){.adh-grid{grid-template-columns:1fr}}
