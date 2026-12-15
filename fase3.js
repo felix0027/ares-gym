@@ -183,25 +183,13 @@ const entryMaxLoad = e => Math.max(num(e.load), ...((e.setsData || []).map(r => 
 // Nome em português: o salvo já é PT; histórico antigo em inglês com
 // vínculo de biblioteca é traduzido quando a biblioteca já carregou.
 const entryName = e => { const lib = exFor({ name: e.exercise, lib: e.lib }); return lib ? exName(lib) : (e.exercise || 'Exercício') };
-function entryBest(e) {
-  const sd = e.setsData || [], kg = entryMaxLoad(e);
-  if (kg > 0) return fmt(kg) + ' kg';
-  const secs = Math.max(0, ...sd.map(r => num(r.secs)));
-  if (secs > 0) return secs >= 60 ? Math.floor(secs / 60) + 'min' + (secs % 60 ? ' ' + (secs % 60) + 's' : '') : secs + 's';
-  const km = Math.max(0, ...sd.map(r => num(r.km)));
-  if (km > 0) return fmt(km) + ' km';
-  const rounds = Math.max(0, ...sd.map(r => num(r.rounds)));
-  if (rounds > 0) return rounds + (rounds === 1 ? ' round' : ' rounds');
-  return entrySets(e) ? entrySets(e) + (entrySets(e) === 1 ? ' série' : ' séries') : '';
-}
 function workoutStats(sess) {
   const all = sess.entries || [];
   const done = all.filter(e => e.done || entrySets(e) > 0);
   const entries = done.length ? done : all;
   const sets = num(sess.sets) || entries.reduce((n, e) => n + entrySets(e), 0);
   const vol = num(sess.volume) || entries.reduce((n, e) => n + (e.setsData || []).reduce((m, r) => m + num(r.kg) * num(r.reps), 0), 0);
-  const top = entries.slice().sort((a, b) => entryMaxLoad(b) - entryMaxLoad(a) || entrySets(b) - entrySets(a));
-  return { entries, sets, vol: Math.round(vol), top, prs: sess.prs || [], min: sess.duration ? Math.max(1, Math.round(sess.duration / 60)) : 0 };
+  return { entries, sets, vol: Math.round(vol), prs: sess.prs || [], min: sess.duration ? Math.max(1, Math.round(sess.duration / 60)) : 0 };
 }
 
 function drawWorkoutCard(sess, showName) {
@@ -209,71 +197,68 @@ function drawWorkoutCard(sess, showName) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const x = cv.getContext('2d');
   drawBrand(x, W, H);
+  // brilho verde sutil no canto e "A" gigante vazado ao fundo
+  const glow = x.createRadialGradient(W - 60, 240, 40, W - 60, 240, 560);
+  glow.addColorStop(0, 'rgba(163,230,53,.16)'); glow.addColorStop(1, 'rgba(163,230,53,0)');
+  x.fillStyle = glow; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(163,230,53,.10)'; x.lineWidth = 3;
+  x.font = '900 720px system-ui, sans-serif'; x.textAlign = 'right';
+  x.strokeText('A', W + 40, H - 40); x.textAlign = 'left';
   // título: nome da ficha (até 2 linhas)
-  x.fillStyle = '#a3e635'; x.font = '700 30px system-ui, sans-serif';
-  x.fillText('TREINO CONCLUÍDO', 72, 262);
-  x.fillStyle = '#fafafa'; x.font = '800 56px system-ui, sans-serif';
+  x.fillStyle = '#a3e635'; x.font = '700 34px system-ui, sans-serif';
+  x.fillText('TREINO CONCLUÍDO', 72, 276);
+  x.fillStyle = '#fafafa'; x.font = '800 68px system-ui, sans-serif';
   const lines = wrap2(x, sess.name || 'Treino', W - 144);
-  lines.forEach((l, i) => x.fillText(l, 72, 334 + i * 66));
-  let y = 334 + lines.length * 66;
+  lines.forEach((l, i) => x.fillText(l, 72, 352 + i * 76));
+  let y = 352 + lines.length * 76;
   const date = sess.date ? new Date(sess.date) : null;
   const dateTxt = date && !isNaN(date) ? date.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '';
   const who = showName && subj().profile && subj().profile.name ? String(subj().profile.name).split(' ')[0] : '';
-  x.fillStyle = '#a1a1aa'; x.font = '500 32px system-ui, sans-serif';
-  x.fillText(fitText(x, [who, dateTxt].filter(Boolean).join(' · '), W - 144), 72, y + 6);
-  y += 46;
-  // números do treino (campo que a sessão antiga não tem é omitido)
+  x.fillStyle = '#a1a1aa'; x.font = '500 36px system-ui, sans-serif';
+  x.fillText(fitText(x, [who, dateTxt].filter(Boolean).join(' · '), W - 144), 72, y + 4);
+  y += 54;
+  // números do treino em grade grande (campo que a sessão antiga não
+  // tem é omitido; a última linha estica para preencher a largura)
   const cells = [];
   if (st.min) cells.push([st.min + ' min', 'duração']);
   cells.push([String(st.entries.length), st.entries.length === 1 ? 'exercício' : 'exercícios']);
   if (st.sets) cells.push([String(st.sets), st.sets === 1 ? 'série' : 'séries']);
   if (st.vol) cells.push([fmt(st.vol, 0) + ' kg', 'volume total']);
-  const cw = (W - 144 - (cells.length - 1) * 24) / cells.length;
-  cells.forEach(([v, l], i) => {
-    const cx = 72 + i * (cw + 24);
-    x.fillStyle = '#18181b'; x.beginPath(); x.roundRect(cx, y, cw, 138, 24); x.fill();
-    x.strokeStyle = '#27272a'; x.stroke();
-    // fonte encolhe até caber (ex.: "12.400 kg" em 4 células) sem cortar
-    let fs = 46; x.font = '800 ' + fs + 'px system-ui, sans-serif';
-    while (fs > 30 && x.measureText(v).width > cw - 48) { fs -= 4; x.font = '800 ' + fs + 'px system-ui, sans-serif' }
-    x.fillStyle = '#a3e635'; x.fillText(fitText(x, v, cw - 48), cx + 28, y + 68);
-    x.fillStyle = '#d4d4d8'; x.font = '500 26px system-ui, sans-serif';
-    x.fillText(fitText(x, l, cw - 48), cx + 28, y + 110);
-  });
-  y += 138 + 32;
+  const perRow = cells.length === 1 ? 1 : 2, cellH = 168, gap = 24;
+  for (let r = 0; r * perRow < cells.length; r++) {
+    const row = cells.slice(r * perRow, r * perRow + perRow);
+    const cw = (W - 144 - (row.length - 1) * gap) / row.length;
+    row.forEach(([v, l], i) => {
+      const cx = 72 + i * (cw + gap), cy = y + r * (cellH + gap);
+      x.fillStyle = '#18181b'; x.beginPath(); x.roundRect(cx, cy, cw, cellH, 28); x.fill();
+      x.strokeStyle = '#27272a'; x.lineWidth = 2; x.stroke();
+      // fonte encolhe até caber (ex.: "12.400 kg") sem cortar
+      let fs = 72; x.font = '800 ' + fs + 'px system-ui, sans-serif';
+      while (fs > 40 && x.measureText(v).width > cw - 72) { fs -= 4; x.font = '800 ' + fs + 'px system-ui, sans-serif' }
+      x.fillStyle = '#a3e635'; x.fillText(fitText(x, v, cw - 72), cx + 40, cy + 92);
+      x.fillStyle = '#d4d4d8'; x.font = '500 34px system-ui, sans-serif';
+      x.fillText(fitText(x, l, cw - 72), cx + 40, cy + 140);
+    });
+  }
+  y += Math.ceil(cells.length / perRow) * (cellH + gap) - gap + 28;
   // recordes da sessão
   if (st.prs.length) {
-    x.fillStyle = '#292524'; x.beginPath(); x.roundRect(72, y, W - 144, 84, 24); x.fill();
-    x.strokeStyle = '#a16207'; x.stroke();
-    x.fillStyle = '#facc15'; x.font = '800 34px system-ui, sans-serif';
+    x.fillStyle = '#292524'; x.beginPath(); x.roundRect(72, y, W - 144, 96, 28); x.fill();
+    x.strokeStyle = '#a16207'; x.lineWidth = 2; x.stroke();
+    x.fillStyle = '#facc15'; x.font = '800 40px system-ui, sans-serif';
     const prTxt = '🏆 ' + st.prs.length + (st.prs.length === 1 ? ' recorde: ' : ' recordes: ') +
       st.prs.map(p => entryName({ exercise: p.exercise, lib: '' }) + ' ' + fmt(p.load) + ' kg').join(' · ');
-    x.fillText(fitText(x, prTxt, W - 144 - 64), 104, y + 56);
-    y += 84 + 32;
+    x.fillText(fitText(x, prTxt, W - 144 - 80), 112, y + 62);
+    y += 96 + 28;
   }
-  // exercícios principais com a maior carga (ou melhor marca)
-  const room = Math.max(0, Math.floor((H - 130 - y - 26) / 68));
-  const shown = st.top.slice(0, Math.min(room, st.top.length > room ? room - 1 : room));
-  if (shown.length) {
-    x.fillStyle = '#71717a'; x.font = '700 26px system-ui, sans-serif';
-    x.fillText('EXERCÍCIOS', 72, y + 8); y += 26;
-    shown.forEach(e => {
-      y += 68;
-      x.fillStyle = '#fafafa'; x.font = '600 32px system-ui, sans-serif';
-      const best = entryBest(e);
-      x.textAlign = 'right'; x.fillStyle = '#a3e635'; x.font = '800 32px system-ui, sans-serif';
-      if (best) x.fillText(best, W - 72, y);
-      const bw = best ? x.measureText(best).width + 32 : 0;
-      x.textAlign = 'left'; x.fillStyle = '#fafafa'; x.font = '600 32px system-ui, sans-serif';
-      x.fillText(fitText(x, entryName(e), W - 144 - bw), 72, y);
-      x.strokeStyle = '#27272a'; x.beginPath(); x.moveTo(72, y + 22); x.lineTo(W - 72, y + 22); x.stroke();
-    });
-    const rest = st.top.length - shown.length;
-    if (rest > 0) {
-      y += 68; x.fillStyle = '#a1a1aa'; x.font = '500 32px system-ui, sans-serif';
-      x.fillText('+ ' + rest + (rest === 1 ? ' exercício' : ' exercícios'), 72, y);
-    }
-  }
+  // fechamento ancorado acima do rodapé, para o cartão não ficar vazio
+  const fy = Math.max(y + 30, H - 252);
+  x.strokeStyle = '#27272a'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(72, fy); x.lineTo(W - 72, fy); x.stroke();
+  x.fillStyle = '#fafafa'; x.font = '800 46px system-ui, sans-serif';
+  x.fillText(st.prs.length ? 'Recorde batido. Segue o jogo.' : 'Mais um treino entregue.', 72, fy + 78);
+  x.fillStyle = '#a1a1aa'; x.font = '500 32px system-ui, sans-serif';
+  x.fillText('Constância vence motivação.', 72, fy + 130);
   return cv;
 }
 
