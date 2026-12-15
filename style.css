@@ -713,3 +713,21 @@ h1,h2,h3{text-wrap:balance}
 .photo-compare figcaption{font-size:12.5px;font-weight:700;text-align:center}
 .checkrow{display:flex;gap:10px;align-items:center;font-size:14px;padding:8px 0;cursor:pointer}
 .share-img{width:100%;max-width:360px;border-radius:16px;display:block;margin:12px auto}
+
+/* ---------- landing: planos ---------- */
+.landing-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;max-width:920px}
+.landing-plan{display:flex;flex-direction:column;padding:30px;border:1px solid var(--landing-line);border-radius:26px;background:linear-gradient(165deg,#17171b,#111114)}
+.landing-plan-featured{border-color:#22c55e88;background:linear-gradient(165deg,#14231a,#111114);box-shadow:0 24px 60px #22c55e1f}
+.landing-plan-badge{align-self:flex-start;padding:7px 12px;border-radius:99px;background:var(--landing-ac);color:#04140d;font-size:11px;font-weight:850;letter-spacing:.08em;text-transform:uppercase}
+.landing-plan-badge-soft{background:#26262d;color:var(--landing-text)}
+.landing-plan h3{font-size:24px;letter-spacing:-.03em;margin:20px 0 6px}
+.landing-plan-price{display:flex;align-items:baseline;gap:6px;margin:0}
+.landing-plan-price strong{font-size:clamp(40px,5vw,54px);letter-spacing:-.05em;line-height:1;color:var(--landing-ac-2)}
+.landing-plan-price span{color:var(--landing-dim);font-size:15px;font-weight:700}
+.landing-plan-note{color:var(--landing-muted);font-size:14px;line-height:1.55;margin:10px 0 0}
+.landing-plan ul{list-style:none;margin:22px 0 28px;padding:0;display:grid;gap:11px;color:var(--landing-muted);font-size:14.5px;line-height:1.5}
+.landing-plan li{padding-left:26px;position:relative}
+.landing-plan li::before{content:"✓";position:absolute;left:0;color:var(--landing-ac-2);font-weight:900}
+.landing-plan .landing-btn{margin-top:auto}
+.landing-plans-note{color:var(--landing-dim);font-size:13.5px;line-height:1.6;margin-top:20px;max-width:920px}
+.landing-plans-note a{color:var(--landing-ac-2);font-weight:750}
