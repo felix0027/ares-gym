@@ -1,11 +1,17 @@
-const CACHE = 'ares-gym-v19';
+const CACHE = 'ares-gym-v20';
 const MEDIA = 'ares-media-v1';
 const FILES = ['./', './index.html', './style.css', './app.js', './util.js', './extras.js', './features.js', './evolution.js', './fase3.js', './data.js', './supabase-config.js', './manifest.json', './icon.svg', './exercicios-pt.json'];
 const MAX_MEDIA = 600;
 
+// Sem skipWaiting automático: a versão nova fica "waiting" e o app mostra o
+// aviso "Nova versão disponível". Ela só assume quando a pessoa toca em
+// Atualizar (mensagem SKIP_WAITING abaixo) — nunca no meio de um treino.
 self.addEventListener('install', e => {
-  self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => { })))));
+});
+
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', e => {
