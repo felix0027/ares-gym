@@ -1193,4 +1193,72 @@ else {
     if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') await boot(user);
   });
 }
-if ('serviceWorker' in navigator && location.protocol !== 'file:') window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => { }));
+/* ============ aviso de nova versão (service worker) ============
+   A versão nova instala e fica esperando (waiting). O aviso aparece sem
+   bloquear a tela; só recarrega se a pessoa tocar em Atualizar. Tocando em
+   Depois, não reaparece nesta sessão (numa próxima abertura, aparece de
+   novo). Com treino ativo NA TELA do treino, o aviso espera sair dela —
+   nada de banner por cima do descanso nem reload no meio da sessão. */
+let swReg = null, swWaiting = null, swDismissed = false, swUpdating = false, swReloaded = false, swLastCheck = 0, swRetryTimer = null;
+function workoutOnScreen() {
+  if (page !== 'workouts') return false;
+  try { const m = readActiveWorkout(); return !!(m && m.day === todayKey()) } catch { return false }
+}
+function reloadForUpdate() { if (swReloaded) return; swReloaded = true; location.reload() }
+function showUpdateBanner(worker) {
+  if (worker) swWaiting = worker;
+  if (!swWaiting || swDismissed || swUpdating) return;
+  if (document.querySelector('.update-banner')) return;
+  if (workoutOnScreen()) { // adia: confere de novo até sair da tela do treino
+    if (!swRetryTimer) swRetryTimer = setTimeout(() => { swRetryTimer = null; showUpdateBanner() }, 15000);
+    return;
+  }
+  const el = document.createElement('div');
+  el.className = 'update-banner'; el.setAttribute('role', 'status');
+  const txt = document.createElement('div'); txt.className = 'ub-txt';
+  const title = document.createElement('strong'); title.textContent = 'Nova versão disponível';
+  const sub = document.createElement('small'); sub.textContent = 'Atualize para usar a versão mais recente do ARES GYM.';
+  txt.append(title, sub);
+  const later = document.createElement('button'); later.className = 'ub-later'; later.type = 'button'; later.textContent = 'Depois';
+  later.onclick = () => { swDismissed = true; el.remove() };
+  const now = document.createElement('button'); now.className = 'ub-update'; now.type = 'button'; now.textContent = 'Atualizar';
+  now.onclick = () => {
+    swUpdating = true; now.disabled = true; later.disabled = true; now.textContent = 'Atualizando…';
+    if (swWaiting) swWaiting.postMessage({ type: 'SKIP_WAITING' });
+    // Rede de segurança: se o controllerchange não vier (ex.: a versão nova
+    // já assumiu), recarrega mesmo assim — uma única vez, só após o toque.
+    setTimeout(reloadForUpdate, 4000);
+  };
+  el.append(txt, later, now);
+  document.body.appendChild(el);
+}
+function checkForUpdate() {
+  if (!swReg || Date.now() - swLastCheck < 60000) return;
+  swLastCheck = Date.now();
+  swReg.update().catch(() => { });
+}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // Só recarrega quando a troca de versão foi pedida no botão Atualizar.
+  // Na primeira instalação o controllerchange também dispara (clients.claim)
+  // e aí não pode recarregar.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (swUpdating) reloadForUpdate() });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      swReg = reg;
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing; if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting || nw);
+        });
+      });
+      checkForUpdate(); // ao abrir
+    }).catch(() => { });
+  });
+  // App instalado (principalmente no iPhone) pode ficar dias só "voltando"
+  // sem recarregar: checa ao voltar pra frente e de tempos em tempos.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate() });
+  window.addEventListener('focus', checkForUpdate);
+  window.addEventListener('pageshow', checkForUpdate);
+  setInterval(checkForUpdate, 45 * 60 * 1000);
+}
