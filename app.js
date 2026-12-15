@@ -165,7 +165,7 @@ const TEMPLATE = {
   'Sábado · Opcional': [['Tríceps francês', '2', '10–12'], ['Tríceps corda', '2', '10–15'], ['Rosca direta barra W', '3', '8–12'], ['Rosca martelo', '2', '10–12'], ['Mesa flexora', '2', '10–15'], ['Panturrilha sentado', '3', '12–15']]
 };
 const templatePlan = () => ({ days: Object.entries(TEMPLATE).map(([name, l]) => ({ id: uid(), name, weekday: weekdayFromName(name), exercises: l.map(([n, s, r]) => ({ id: uid(), name: n, sets: s, reps: r, note: '', lib: '' })) })) });
-const freshState = () => ({ v: 3, weights: [], foods: [], foodDate: todayKey(), proteinGoal: 130, proteinLog: {}, recentFoods: [], drafts: {}, settings: { autoRest: true, rest: 90 }, mealsDone: {}, doneDays: {}, measures: [] });
+const freshState = () => ({ v: 3, weights: [], foods: [], foodDate: todayKey(), proteinGoal: 130, proteinLog: {}, recentFoods: [], drafts: {}, settings: { autoRest: true, rest: 90 }, mealsDone: {}, doneDays: {}, measures: [], waterLog: {}, waterGoal: 2000 });
 
 const errMsg = e => {
   const raw = String((e && (e.message || e.error_description || e.msg || e.error)) || '').trim();
@@ -424,7 +424,7 @@ function foodTotal() { if (S().foodDate !== todayKey()) { S().foodDate = todayKe
 /* ============ salvar ============ */
 let saveT = null;
 function saveState() { if (!subj || !subj.self) return; clearTimeout(saveT); saveT = setTimeout(saveStateNow, 1200) }
-function saveStateNow() { clearTimeout(saveT); if (!subj || !subj.self) return; const st = S(), keys = Object.keys(st.mealsDone || {}).sort(); keys.slice(0, Math.max(0, keys.length - 14)).forEach(k => delete st.mealsDone[k]); upsertRow('user_state', { user_id: subj.uid, state: clean(st) }).catch(e => { console.warn(e); toast('Não foi possível salvar na nuvem agora.') }) }
+function saveStateNow() { clearTimeout(saveT); if (!subj || !subj.self) return; const st = S(), keys = Object.keys(st.mealsDone || {}).sort(); keys.slice(0, Math.max(0, keys.length - 14)).forEach(k => delete st.mealsDone[k]); const wk = Object.keys(st.waterLog || {}).sort(); wk.slice(0, Math.max(0, wk.length - 14)).forEach(k => delete st.waterLog[k]); upsertRow('user_state', { user_id: subj.uid, state: clean(st) }).catch(e => { console.warn(e); toast('Não foi possível salvar na nuvem agora.') }) }
 function saveSummary() {
   if (!subj || !subj.self || !sb) return; const ss = subj.sessions, acts = subj.acts || [];
   const days = [...new Set([...ss.map(x => x.day), ...acts.map(a => a.day)].filter(Boolean))].sort().slice(-28);
@@ -461,7 +461,7 @@ function renderHome() {
   $('weekStrip').innerHTML = L.map((l, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); const k = keyOf(d); return `<div class="wd ${days_[k] ? 'on' : ''} ${k === tk ? 'today' : ''}">${l}<i></i></div>` }).join('');
   const ws = weekStats(); $('weekCount').textContent = ws.n + ' treino' + (ws.n === 1 ? '' : 's');
   $('statWeek').textContent = ws.n; $('statTotal').textContent = subj.sessions.length + ' no total'; $('statStreak').textContent = weekStreak(); $('statVol').textContent = fmt(ws.vol, 0);
-  $('statProtein').textContent = fmt(foodTotal()) + ' g'; $('proteinSub').textContent = 'meta: ' + proteinGoal() + ' g';
+  $('statProtein').textContent = fmt(proteinTodayTotal()) + ' g'; $('proteinSub').textContent = 'meta: ' + proteinGoal() + ' g';
   const last = subj.sessions[subj.sessions.length - 1];
   $('lastCard').innerHTML = last ? `<div class="row"><h3 class="section-title">Último treino</h3><button class="btn small ghost" data-act="viewSession" data-id="${esc(last.id)}">Ver</button></div><div><strong style="font-size:14.5px">${esc(last.name)}</strong><div class="muted" style="font-size:12px;margin-top:5px">${ago(last.date)} · ${fmt(last.volume || 0, 0)} kg de volume${last.duration ? ' · ' + Math.round(last.duration / 60) + ' min' : ''}</div></div>${(last.prs && last.prs.length) ? `<div class="pr">${last.prs.length} recorde${last.prs.length > 1 ? 's' : ''} de carga nesse treino</div>` : ''}` : `<h3 class="section-title">Último treino</h3><div class="empty">Conclua seu primeiro treino para ver o resumo aqui.</div>`;
 }
@@ -724,26 +724,88 @@ const MACROS = [['kcal', 'kcal', ''], ['protein', 'proteína', 'g'], ['carbs', '
 const mealMacros = m => { const x = (m && m.macros) || {}; return { kcal: num(x.kcal), protein: num(x.protein), carbs: num(x.carbs), fat: num(x.fat) } };
 const macrosTxt = x => MACROS.filter(([k]) => x[k] > 0).map(([k, l, u]) => fmt(x[k], 0) + (u ? ' ' + u : '') + ' ' + l).join(' · ');
 const sumMacros = list => list.reduce((t, m) => { const x = mealMacros(m); MACROS.forEach(([k]) => { t[k] += x[k] }); return t }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+/* Regra de contagem (Fase 1 — Dieta de hoje):
+   proteína/macros do dia = macros das refeições marcadas como feitas
+   + proteína dos registros extras (foods de hoje / proteinLog de dias passados).
+   Registro rápido e "registrar alimento" são extras: não duplicam a refeição marcada. */
+const dietGoals = () => { const g = (subj.diet && subj.diet.macros) || {}; return { kcal: num(g.kcal), protein: proteinGoal(), carbs: num(g.carbs), fat: num(g.fat) } };
+const doneIdsOn = k => ((S().mealsDone || {})[k] || []);
+function macrosOn(k) {
+  const done = doneIdsOn(k), t = sumMacros(subj.diet.meals.filter(m => done.includes(m.id)));
+  t.protein += k === todayKey() ? foodTotal() : num((S().proteinLog || {})[k]);
+  return t;
+}
+function proteinTodayTotal() { return Math.round(macrosOn(todayKey()).protein * 10) / 10 }
+const waterToday = () => num((S().waterLog || {})[todayKey()]);
+const waterGoalMl = () => num(S().waterGoal) || 2000;
+const pctOf = (v, g) => g > 0 ? Math.round(v / g * 100) : 0;
+function macroBar(label, v, goal, unit) {
+  const pct = pctOf(v, goal), w = goal > 0 ? Math.min(100, pct) : (v > 0 ? 100 : 0);
+  const state = !goal ? '' : pct > 105 ? 'acima da meta' : pct >= 90 ? 'na meta ✓' : 'faltam ' + fmt(goal - v, 0) + unit;
+  return `<div class="dmacro"><div class="dmacro-top"><span>${label}</span><strong>${fmt(v, 0)}${unit}${goal ? ' <small>/ ' + fmt(goal, 0) + unit + ' · ' + pct + '%</small>' : ''}</strong></div><div class="dbar${pct > 105 ? ' over' : ''}"><i style="width:${w}%"></i></div>${state ? `<div class="dmacro-state">${state}</div>` : ''}</div>`;
+}
+function dietTodayHTML(self, edit) {
+  const D = subj.diet, tk = todayKey(), done = doneIdsOn(tk), goals = dietGoals();
+  const planned = sumMacros(D.meals), eaten = macrosOn(tk);
+  const kcalGoal = goals.kcal || planned.kcal, kcalPct = pctOf(eaten.kcal, kcalGoal);
+  const C = 2 * Math.PI * 52, off = C * (1 - Math.min(100, kcalPct) / 100);
+  const ringLabel = goals.kcal ? 'de ' + fmt(goals.kcal, 0) + ' kcal' : planned.kcal ? 'de ' + fmt(planned.kcal, 0) + ' kcal planejadas' : 'sem meta de calorias';
+  const ringSub = goals.kcal ? (eaten.kcal >= goals.kcal ? 'meta do dia batida ✓' : 'faltam ' + fmt(goals.kcal - eaten.kcal, 0) + ' kcal') : planned.kcal ? done.length + ' de ' + D.meals.length + ' refeições feitas' : (edit ? 'Defina uma meta em “Meta e orientações”.' : 'Peça ao professor para definir sua meta.');
+  let h = `<div class="card diet-today"><div class="eyebrow">HOJE</div><div class="diet-ring-row">
+    <div class="dring" role="img" aria-label="${fmt(eaten.kcal, 0)} de ${fmt(kcalGoal, 0)} calorias"><svg viewBox="0 0 120 120"><circle class="dring-bg" cx="60" cy="60" r="52"/><circle class="dring-fg" cx="60" cy="60" r="52" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg><div class="dring-center"><strong>${fmt(eaten.kcal, 0)}</strong><small>kcal</small></div></div>
+    <div class="dring-side"><div class="dring-goal">${ringLabel}</div><div class="muted" style="font-size:13px;line-height:1.5">${ringSub}</div>
+    ${planned.kcal && goals.kcal ? `<div class="muted" style="font-size:12px">Planejado nas refeições: ${fmt(planned.kcal, 0)} kcal</div>` : ''}</div></div>
+    <div class="dmacros">${macroBar('Proteína', eaten.protein, goals.protein, 'g')}${macroBar('Carboidrato', eaten.carbs, goals.carbs, 'g')}${macroBar('Gordura', eaten.fat, goals.fat, 'g')}</div>
+    <p class="diet-rule">Conta assim: refeições marcadas + registros extras de proteína. Sem duplicar.</p></div>`;
+  // próxima refeição
+  const sorted = mealsSorted(), pending = sorted.filter(m => !done.includes(m.id));
+  if (sorted.length && !pending.length) h += `<div class="card diet-next done-all"><div class="eyebrow">REFEIÇÕES DE HOJE</div><h3>Todas feitas ✓</h3><p class="muted" style="font-size:13.5px;line-height:1.55">Dia fechado. Descansa e hidrata.</p></div>`;
+  else if (pending.length) {
+    const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    const next = pending.find(m => String(m.time || '99') >= hm) || pending[0];
+    const late = String(next.time || '') && String(next.time) < hm;
+    h += `<div class="card diet-next"><div class="eyebrow">${late ? 'REFEIÇÃO PENDENTE' : 'PRÓXIMA REFEIÇÃO'}${next.time ? ' · ' + esc(next.time) : ''}</div><h3>${esc(next.name)}</h3>
+      <ul>${(next.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+      ${macrosTxt(mealMacros(next)) ? `<div class="note">${macrosTxt(mealMacros(next))}</div>` : ''}${next.note ? `<div class="note">${esc(next.note)}</div>` : ''}
+      ${self ? `<button class="btn block diet-bigbtn" data-act="mealDone" data-id="${esc(safeId(next.id))}">Marcar como feita ✓</button>` : `<div class="muted" style="font-size:13px">Ainda não marcada pelo aluno.</div>`}</div>`;
+  }
+  // registro rápido (só o próprio aluno/solo)
+  if (self) {
+    const w = waterToday(), wg = waterGoalMl(), cups = Math.round(w / 250), goalCups = Math.max(1, Math.round(wg / 250));
+    h += `<div class="card stack diet-quick"><h3 class="section-title">Registro rápido</h3>
+      <div class="eyebrow">PROTEÍNA EXTRA (FORA DAS REFEIÇÕES)</div>
+      <div class="quick-row"><button class="btn secondary" data-act="quickProtein" data-g="10">+10g</button><button class="btn secondary" data-act="quickProtein" data-g="20">+20g</button><button class="btn secondary" data-act="quickProtein" data-g="30">+30g</button><button class="btn ghost" data-act="undoProtein" ${S().foods.length ? '' : 'disabled'}>Desfazer</button></div>
+      <div class="eyebrow" style="margin-top:6px">ÁGUA · ${fmt(w, 0)} ml de ${fmt(wg, 0)} ml</div>
+      <div class="water-row"><button class="btn secondary water-btn" data-act="waterMinus" aria-label="Tirar um copo">−</button><div class="water-cups" aria-label="${cups} de ${goalCups} copos">${Array.from({ length: goalCups }, (_, i) => `<i class="${i < cups ? 'on' : ''}"></i>`).join('')}</div><button class="btn water-btn" data-act="waterPlus" aria-label="Adicionar um copo de 250 ml">+ copo</button></div>
+      <button class="linkbtn" data-act="waterGoal">Ajustar meta de água</button></div>`;
+  } else {
+    h += `<div class="card stack"><h3 class="section-title">Registro do aluno hoje</h3><div class="muted" style="font-size:13.5px;line-height:1.7">Refeições marcadas: <b style="color:var(--text)">${done.length} de ${D.meals.length}</b> · Proteína: <b style="color:var(--text)">${fmt(eaten.protein, 0)} g</b> de ${fmt(goals.protein, 0)} g · Água: <b style="color:var(--text)">${fmt(waterToday(), 0)} ml</b> de ${fmt(waterGoalMl(), 0)} ml</div></div>`;
+  }
+  // adesão 7 dias
+  const L = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'], days = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = keyOf(d); const md = doneIdsOn(k).filter(id => D.meals.some(m => m.id === id)).length; const pr = macrosOn(k).protein; days.push({ k, letter: L[d.getDay()], md, total: D.meals.length, pct: pctOf(pr, goals.protein), today: k === tk }) }
+  h += `<div class="card stack diet-week"><div class="row"><h3 class="section-title">Últimos 7 dias</h3><span class="muted" style="font-size:12px">refeições · proteína</span></div>
+    <div class="dweek">${days.map(d => `<div class="dweek-day${d.today ? ' today' : ''}"><span>${d.letter}</span><div class="dweek-bar"><i style="height:${Math.max(4, Math.min(100, d.pct))}%"></i></div><strong>${d.total ? d.md + '/' + d.total : '—'}</strong><small>${d.pct ? d.pct + '%' : ''}</small></div>`).join('')}</div>
+    <p class="diet-rule">Barra = proteína do dia vs meta. Dias passados usam a dieta atual como referência.</p></div>`;
+  return h;
+}
 function renderDiet() {
-  const self = subj.self, edit = subj.canEdit, D = subj.diet, tk = todayKey(), done = (S().mealsDone && S().mealsDone[tk]) || [];
+  const self = subj.self, edit = subj.canEdit, D = subj.diet, tk = todayKey(), done = doneIdsOn(tk);
   $('dTitle').textContent = self ? 'Minha dieta' : 'Dieta do aluno'; $('dEyebrow').textContent = self ? 'Combustível para treinar' : 'Plano alimentar';
-  $('dSub').textContent = self ? (edit ? 'Monte suas refeições, macros e registre a proteína do dia.' : 'Siga as refeições do seu professor, marque as feitas e registre a proteína do dia.') : 'Monte as refeições, macros e metas. O aluno vê na hora.';
-  let h = edit ? `<div class="footer-actions"><button class="btn small secondary" data-act="addMeal">+ Refeição</button><button class="btn small ghost" data-act="dietGoal">Meta e orientações</button><button class="btn small ghost" data-act="tplOpen" data-k="diet">Modelos</button></div>` : '';
-  const planned = sumMacros(D.meals), doneMacros = sumMacros(D.meals.filter(m => done.includes(m.id))), goals = D.macros || {};
-  const goalParts = [D.goal ? fmt(D.goal, 0) + ' g proteína' : '', num(goals.kcal) ? fmt(num(goals.kcal), 0) + ' kcal' : '', num(goals.carbs) ? fmt(num(goals.carbs), 0) + ' g carboidrato' : '', num(goals.fat) ? fmt(num(goals.fat), 0) + ' g gordura' : ''].filter(Boolean);
-  if (D.guidance || goalParts.length || macrosTxt(planned)) h += `<div class="card stack"><div class="eyebrow">${self && edit ? 'METAS E ORIENTAÇÕES' : 'METAS E ORIENTAÇÕES DO PROFESSOR'}</div>${goalParts.length ? `<div style="font-size:15px;font-weight:700">Meta do dia: ${goalParts.join(' · ')}</div>` : ''}${macrosTxt(planned) ? `<div class="muted" style="font-size:13px;line-height:1.6">Planejado nas refeições: <b style="color:var(--text)">${macrosTxt(planned)}</b>${self && macrosTxt(doneMacros) ? `<br>Já marcado como feito hoje: <b style="color:var(--text)">${macrosTxt(doneMacros)}</b>` : ''}</div>` : ''}${D.guidance ? `<p style="font-size:13.5px;line-height:1.65;white-space:pre-wrap">${esc(D.guidance)}</p>` : ''}</div>`;
-  h += mealsSorted().map(m => `<div class="card mealcard ${self && done.includes(m.id) ? 'done' : ''}"><div class="top"><div><div class="mtime">${esc(m.time || '')}</div><h3>${esc(m.name)}</h3></div><div style="display:flex;gap:8px;align-items:center">${self ? `<button class="btn small ${done.includes(m.id) ? 'secondary' : ''}" data-act="mealDone" data-id="${esc(safeId(m.id))}">${done.includes(m.id) ? 'Feita ✓' : 'Marcar feita'}</button>` : ''}${edit ? `<div class="minirow"><button data-act="editMeal" data-id="${esc(safeId(m.id))}" aria-label="Editar">✎</button><button data-act="delMeal" data-id="${esc(safeId(m.id))}" aria-label="Remover">×</button></div>` : ''}</div></div><ul>${(m.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul>${macrosTxt(mealMacros(m)) ? `<div class="note">${macrosTxt(mealMacros(m))}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</div>`).join('');
+  $('dSub').textContent = self ? (edit ? 'Veja o dia, marque as refeições e registre proteína e água.' : 'Marque as refeições feitas e acompanhe suas metas do dia.') : 'Resumo do dia do aluno e edição da dieta. Ele vê na hora.';
+  let h = dietTodayHTML(self, edit);
+  if (D.guidance) h += `<div class="card stack"><div class="eyebrow">${self && edit ? 'ORIENTAÇÕES' : 'ORIENTAÇÕES DO PROFESSOR'}</div><p style="font-size:13.5px;line-height:1.65;white-space:pre-wrap">${esc(D.guidance)}</p></div>`;
+  h += edit ? `<div class="footer-actions"><button class="btn small secondary" data-act="addMeal">+ Refeição</button><button class="btn small ghost" data-act="dietGoal">Meta e orientações</button><button class="btn small ghost" data-act="tplOpen" data-k="diet">Modelos</button></div>` : '';
+  h += `<div class="eyebrow" style="margin-top:4px">REFEIÇÕES DO DIA</div>`;
+  h += mealsSorted().map(m => `<div class="card mealcard ${done.includes(m.id) ? 'done' : ''}"><div class="top"><div><div class="mtime">${esc(m.time || '')}</div><h3>${esc(m.name)}</h3></div><div style="display:flex;gap:8px;align-items:center">${self ? `<button class="btn small meal-check ${done.includes(m.id) ? 'secondary' : ''}" data-act="mealDone" data-id="${esc(safeId(m.id))}" aria-label="${done.includes(m.id) ? 'Desmarcar' : 'Marcar feita'}: ${esc(m.name)}">${done.includes(m.id) ? 'Feita ✓' : 'Feita?'}</button>` : `<span class="badge${done.includes(m.id) ? '' : ' off'}">${done.includes(m.id) ? 'Feita ✓' : 'Pendente'}</span>`}${edit ? `<div class="minirow"><button data-act="editMeal" data-id="${esc(safeId(m.id))}" aria-label="Editar">✎</button><button data-act="delMeal" data-id="${esc(safeId(m.id))}" aria-label="Remover">×</button></div>` : ''}</div></div><ul>${(m.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul>${macrosTxt(mealMacros(m)) ? `<div class="note">${macrosTxt(mealMacros(m))}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</div>`).join('');
   if (!D.meals.length) h += `<div class="empty">${edit ? 'Nenhuma refeição cadastrada. Toque em “+ Refeição” ou use um modelo.' : 'Seu professor ainda não montou a sua dieta.'}</div>`;
-  if (!self) { const pr = (S().proteinLog && S().proteinLog[tk]) || 0; h += `<div class="card stack"><h3 class="section-title">Registro do aluno hoje</h3><div class="muted" style="font-size:13px;line-height:1.6">Proteína registrada: <b style="color:var(--text)">${fmt(pr)} g</b> de ${fmt(proteinGoal(), 0)} g · Refeições marcadas: <b style="color:var(--text)">${done.length}</b> de ${D.meals.length}</div></div>` }
   $('dietPlan').innerHTML = h; $('dietTracker').classList.toggle('hidden', !self); if (self) renderTracker();
 }
 function renderTracker() {
-  const t = foodTotal(), g = proteinGoal(), st = S();
-  $('proteinTotal').textContent = fmt(t) + ' g'; $('proteinGoalText').textContent = fmt(g, 0) + ' g'; $('proteinGoal').value = st.proteinGoal; $('proteinProgress').style.width = Math.min(100, t / g * 100) + '%'; $('goalRow').classList.toggle('hidden', !!subj.diet.goal);
-  $('foodList').innerHTML = st.foods.map((f, i) => `<div class="meal-row"><div><strong>${esc(f.name)}</strong><small>${fmt(Number(f.protein))} g de proteína</small></div><button class="btn small ghost" data-act="rmFood" data-i="${esc(i)}" aria-label="Remover">×</button></div>`).join('') || '<div class="empty">Adicione alimentos para acompanhar sua proteína.</div>';
+  const st = S();
+  if ($('proteinGoal')) { $('proteinGoal').value = st.proteinGoal; $('goalRow').classList.toggle('hidden', !!subj.diet.goal) }
+  $('foodList').innerHTML = st.foods.map((f, i) => `<div class="meal-row"><div><strong>${esc(f.name)}</strong><small>${fmt(Number(f.protein))} g de proteína extra</small></div><button class="btn small ghost" data-act="rmFood" data-i="${esc(i)}" aria-label="Remover">×</button></div>`).join('') || '<div class="empty">Nenhum registro extra hoje. Use +10g/+20g/+30g ou adicione um alimento.</div>';
   $('recentChips').innerHTML = st.recentFoods.slice(0, 8).map((f, i) => `<button class="chip" data-act="recent" data-i="${esc(i)}">${esc(f.name)} · ${fmt(f.protein)}g</button>`).join(''); $('recentChips').classList.toggle('hidden', !st.recentFoods.length);
-  const out = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = keyOf(d); out.push({ k, v: k === todayKey() ? t : (st.proteinLog[k] || 0) }) }
-  const mx = Math.max(g, ...out.map(o => o.v)); $('proteinChart').innerHTML = out.map(o => `<div class="barwrap"><div class="barval">${o.v ? fmt(o.v, 0) : ''}</div><div class="bar" style="height:${Math.max(3, o.v / mx * 90)}px;${o.v >= g ? '' : 'opacity:.55'}"></div><div class="barlabel">${o.k.slice(8)}/${o.k.slice(5, 7)}</div></div>`).join('');
 }
 function mealSheet(id) {
   const m = id ? subj.diet.meals.find(x => x.id === id) : null;
@@ -1120,11 +1182,17 @@ const ACT = {
   export: () => { const x = { exportedAt: new Date().toISOString(), sessions: subj.sessions.map(s => { const o = { ...s }; delete o.id; return o }), weights: S().weights, measures: S().measures || [], proteinLog: S().proteinLog }; const url = URL.createObjectURL(new Blob([JSON.stringify(x, null, 2)], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = 'ares-gym-backup-' + todayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000) },
   importLegacy: async () => { const x = readLegacy(); if (!x) return; try { const n = await importData(x); localStorage.setItem('aresLegacyDone', '1'); toast(n + ' treinos importados!'); renderHome() } catch (e) { toast(errMsg(e)) } },
   skipLegacy: () => { try { localStorage.setItem('aresLegacyDone', '1') } catch { } renderHome() },
-  saveGoal: () => { const v = num($('proteinGoal').value); if (!v || v < 1 || v > 500) { alert('Informe uma meta válida.'); return } S().proteinGoal = Math.round(v); saveStateNow(); renderTracker(); toast('Meta atualizada!') },
-  addFood: () => { const n = $('foodName').value.trim(), p = num($('foodProtein').value); if (!n || !$('foodProtein').value || p < 0 || p > 500) { alert('Preencha o alimento e uma quantidade válida de proteína.'); return } const st = S(); st.foods.push({ name: n, protein: p }); st.recentFoods = [{ name: n, protein: p }, ...st.recentFoods.filter(f => f.name.toLowerCase() !== n.toLowerCase())].slice(0, 12); st.proteinLog[todayKey()] = foodTotal(); saveStateNow(); $('foodName').value = ''; $('foodProtein').value = ''; renderTracker(); toast('Consumo registrado!') },
+  saveGoal: () => { const v = num($('proteinGoal').value); if (!v || v < 1 || v > 500) { alert('Informe uma meta válida.'); return } S().proteinGoal = Math.round(v); saveStateNow(); renderDiet(); toast('Meta atualizada!') },
+  addFood: () => { const n = $('foodName').value.trim(), p = num($('foodProtein').value); if (!n || !$('foodProtein').value || p < 0 || p > 500) { alert('Preencha o alimento e uma quantidade válida de proteína.'); return } const st = S(); st.foods.push({ name: n, protein: p }); st.recentFoods = [{ name: n, protein: p }, ...st.recentFoods.filter(f => f.name.toLowerCase() !== n.toLowerCase())].slice(0, 12); st.proteinLog[todayKey()] = foodTotal(); saveStateNow(); $('foodName').value = ''; $('foodProtein').value = ''; renderDiet(); toast('Consumo registrado!') },
   recent: d => { const f = S().recentFoods[+d.i]; if (!f) return; $('foodName').value = f.name; $('foodProtein').value = f.protein; $('foodProtein').focus() },
-  rmFood: d => { S().foods.splice(+d.i, 1); S().proteinLog[todayKey()] = foodTotal(); saveStateNow(); renderTracker() },
-  resetFood: () => { if (!confirm('Zerar os registros de alimentação de hoje?')) return; S().foods = []; S().foodDate = todayKey(); S().proteinLog[todayKey()] = 0; saveStateNow(); renderTracker() },
+  rmFood: d => { S().foods.splice(+d.i, 1); S().proteinLog[todayKey()] = foodTotal(); saveStateNow(); renderDiet() },
+  resetFood: () => { if (!confirm('Zerar os registros extras de proteína de hoje? As refeições marcadas continuam.')) return; S().foods = []; S().foodDate = todayKey(); S().proteinLog[todayKey()] = 0; saveStateNow(); renderDiet() },
+  quickProtein: d => { const g = Math.min(100, Math.max(1, num(d.g) || 0)); const st = S(); st.foods.push({ name: 'Proteína rápida', protein: g }); st.proteinLog[todayKey()] = foodTotal(); saveStateNow(); renderDiet(); toast('+' + g + 'g de proteína registrados.') },
+  undoProtein: () => { const st = S(); if (!st.foods.length) return; const f = st.foods.pop(); st.proteinLog[todayKey()] = foodTotal(); saveStateNow(); renderDiet(); toast('Removido: ' + f.name + ' (' + fmt(Number(f.protein)) + 'g).') },
+  waterPlus: () => { const st = S(), k = todayKey(); st.waterLog = st.waterLog || {}; st.waterLog[k] = Math.min(10000, waterToday() + 250); saveStateNow(); renderDiet() },
+  waterMinus: () => { const st = S(), k = todayKey(); st.waterLog = st.waterLog || {}; st.waterLog[k] = Math.max(0, waterToday() - 250); saveStateNow(); renderDiet() },
+  waterGoal: () => openSheet(`<h2>Meta de água</h2><p class="muted" style="font-size:13px;line-height:1.55">Quanto você quer beber por dia? Cada copo conta 250 ml.</p><div class="quick-row">${[1500, 2000, 2500, 3000].map(v => `<button class="btn secondary" data-act="saveWaterGoal" data-ml="${v}">${fmt(v, 0)} ml</button>`).join('')}</div><div class="field"><label>OU DIGITE (ML/DIA)</label><input id="wGoal" class="wide-input" type="number" inputmode="numeric" min="250" max="10000" step="250" value="${esc(waterGoalMl())}"></div><button class="btn block" data-act="saveWaterGoal">Salvar meta</button>`),
+  saveWaterGoal: d => { const v = Math.round(num(d && d.ml) || num(($('wGoal') || {}).value)); if (!v || v < 250 || v > 10000) { alert('Informe uma meta entre 250 e 10.000 ml.'); return } S().waterGoal = v; saveStateNow(); closeSheet(); renderDiet(); toast('Meta de água: ' + fmt(v, 0) + ' ml/dia.') },
   mealDone: d => { const tk = todayKey(), md = S().mealsDone || (S().mealsDone = {}), a = md[tk] || (md[tk] = []), i = a.indexOf(d.id); if (i >= 0) a.splice(i, 1); else a.push(d.id); saveStateNow(); renderDiet() },
   addMeal: () => mealSheet(''), editMeal: d => mealSheet(d.id),
   saveMeal: d => { const name = $('mName').value.trim(); if (!name) { alert('Digite o nome da refeição.'); return } const macros = {}; MACROS.forEach(([k]) => { const v = num($('mMac_' + k).value); if (v > 0) macros[k] = Math.round(v) }); const m = { id: d.id || uid(), time: $('mTime').value || '', name, items: $('mItems').value.split('\n').map(s => s.trim()).filter(Boolean), note: $('mNote').value.trim(), macros }; const a = subj.diet.meals, i = a.findIndex(x => x.id === m.id); if (i >= 0) a[i] = m; else a.push(m); saveDiet(); closeSheet(); renderDiet() },
