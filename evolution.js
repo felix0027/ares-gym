@@ -191,7 +191,7 @@ function renderHistory() {
   $('historyCount').textContent = all.length === 0 ? '' : (histAll ? all.length + ' sessões' : (all.length <= 3 ? all.length + ' sess' + (all.length === 1 ? 'ão recente' : 'ões recentes') : 'últimas 3 de ' + all.length));
   $('historyList').innerHTML = shown.map(s => {
     const prs = s.prs ? s.prs.length : 0, min = s.duration ? Math.round(s.duration / 60) : 0;
-    return `<div class="hrow"><div class="hinfo"><div class="htitle"><strong>${esc(s.name)}</strong>${prs ? `<span class="prbadge">🏆 ${prs}PR</span>` : ''}</div><small>${new Date(s.date).toLocaleDateString('pt-BR')}${min ? ' · ' + min + ' min' : ''}${s.volume ? ' · ' + fmt(s.volume, 0) + ' kg' : ''}</small></div><button class="btn small ghost" data-act="viewSession" data-id="${esc(s.id)}">Ver</button></div>`;
+    return `<div class="hrow"><div class="hinfo"><div class="htitle"><strong>${esc(s.name)}</strong>${prs ? `<span class="prbadge">🏆 ${prs}PR</span>` : ''}</div><small>${new Date(s.date).toLocaleDateString('pt-BR')}${min ? ' · ' + min + ' min' : ''}${s.volume ? ' · ' + fmt(s.volume, 0) + ' kg' : ''}</small></div><button class="btn small ghost" data-act="workoutShare" data-id="${esc(s.id)}">Imagem</button><button class="btn small ghost" data-act="viewSession" data-id="${esc(s.id)}">Ver</button></div>`;
   }).join('') || '<div class="empty">Os treinos concluídos aparecerão aqui.</div>';
   $('histMore').classList.toggle('hidden', all.length <= 3);
   $('histMore').textContent = histAll ? 'Mostrar menos' : 'Ver todos (' + all.length + ')';
