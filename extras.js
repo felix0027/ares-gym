@@ -161,9 +161,9 @@ export function parseWorkoutText(text) {
 }
 
 /* ---------- atividades (cardio) ---------- */
-export const ACT_TYPES = [['caminhada', 'Caminhada'], ['corrida', 'Corrida'], ['bike', 'Bicicleta'], ['natacao', 'Natação'], ['trilha', 'Trilha'], ['remo', 'Remo'], ['eliptico', 'Elíptico'], ['outro', 'Outro']];
+export const ACT_TYPES = [['caminhada', 'Caminhada'], ['corrida', 'Corrida'], ['bike', 'Bicicleta'], ['esteira', 'Esteira'], ['escada', 'Escada'], ['eliptico', 'Elíptico'], ['natacao', 'Natação'], ['trilha', 'Trilha'], ['remo', 'Remo'], ['outro', 'Outro']];
 export const actLabel = k => (ACT_TYPES.find(a => a[0] === k) || [0, 'Atividade'])[1];
-const MET = { caminhada: 3.5, corrida: 9.8, bike: 7.5, natacao: 6, trilha: 6, remo: 7, eliptico: 5, outro: 5 };
+const MET = { caminhada: 3.5, corrida: 9.8, bike: 7.5, esteira: 8, escada: 9, natacao: 6, trilha: 6, remo: 7, eliptico: 5, outro: 5 };
 export const kcalEstimate = (type, min, kg) => Math.round((MET[type] || 5) * (nn(kg) || 70) * (nn(min) / 60));
 const SPORT = [[/run|corr/i, 'corrida'], [/bik|cycl|ciclis/i, 'bike'], [/walk|camin/i, 'caminhada'], [/hik|trilh/i, 'trilha'], [/swim|nata/i, 'natacao'], [/row|remo/i, 'remo']];
 const hav = (a, b) => { const R = 6371, d = Math.PI / 180, dl = (b[0] - a[0]) * d, dn = (b[1] - a[1]) * d, x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * d) * Math.cos(b[0] * d) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)) };
