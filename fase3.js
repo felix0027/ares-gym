@@ -287,6 +287,94 @@ export async function openWorkoutShare(sess, justFinished) {
   await refreshWorkoutPreview();
 }
 
+/* ================= imagem do cardio concluído =================
+   Mesmo padrão do cartão de treino (1080×1350, gerada na hora, nada
+   guardado no servidor), na identidade mono premium da tela de cardio. */
+const ACT_LABEL = { caminhada: 'Caminhada', corrida: 'Corrida', bike: 'Bicicleta', esteira: 'Esteira', escada: 'Escada', eliptico: 'Elíptico', natacao: 'Natação', trilha: 'Trilha', remo: 'Remo', outro: 'Cardio' };
+function drawCardioCard(a, showName) {
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#0a0a0c'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#f5f5f7'; x.fillRect(0, 0, W, 14);
+  x.beginPath(); x.roundRect(72, 72, 104, 104, 26); x.fill();
+  x.fillStyle = '#0a0a0c'; x.font = '900 68px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('A', 124, 148);
+  x.textAlign = 'left'; x.fillStyle = '#fafafa'; x.font = '800 54px system-ui, sans-serif'; x.fillText('ARES GYM', 208, 128);
+  x.fillStyle = '#a1a1aa'; x.font = '500 30px system-ui, sans-serif'; x.fillText('Treino · Dieta · Evolução', 210, 172);
+  x.fillStyle = '#71717a'; x.font = '500 28px system-ui, sans-serif'; x.fillText('@treinecom.ares', 72, H - 64);
+  // "A" gigante vazado ao fundo, em cinza
+  x.strokeStyle = 'rgba(245,245,247,.08)'; x.lineWidth = 3;
+  x.font = '900 720px system-ui, sans-serif'; x.textAlign = 'right';
+  x.strokeText('A', W + 40, H - 40); x.textAlign = 'left';
+  const secs = num(a.secs) || Math.round(num(a.min) * 60), km = num(a.km);
+  const dur = secs >= 3600 ? Math.floor(secs / 3600) + ':' + String(Math.floor(secs % 3600 / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0')
+    : Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  const pace = km > 0 && secs > 0 ? (a.type === 'natacao'
+    ? Math.floor(secs / (km * 10) / 60) + ':' + String(Math.round(secs / (km * 10) % 60)).padStart(2, '0') + ' /100m'
+    : Math.floor(secs / km / 60) + ':' + String(Math.round(secs / km % 60)).padStart(2, '0') + ' /km') : '';
+  x.fillStyle = '#a1a1aa'; x.font = '700 34px system-ui, sans-serif';
+  x.fillText('CARDIO CONCLUÍDO', 72, 276);
+  x.fillStyle = '#fafafa'; x.font = '800 68px system-ui, sans-serif';
+  const lines = wrap2(x, ACT_LABEL[a.type] || 'Cardio', W - 144);
+  lines.forEach((l, i) => x.fillText(l, 72, 352 + i * 76));
+  let y = 352 + lines.length * 76;
+  const date = a.date ? new Date(a.date) : null;
+  const dateTxt = date && !isNaN(date) ? date.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '';
+  const who = showName && subj().profile && subj().profile.name ? String(subj().profile.name).split(' ')[0] : '';
+  x.fillStyle = '#a1a1aa'; x.font = '500 36px system-ui, sans-serif';
+  x.fillText(fitText(x, [who, dateTxt].filter(Boolean).join(' · '), W - 144), 72, y + 4);
+  y += 54;
+  const cells = [[dur, 'tempo']];
+  if (km) cells.push([fmt(km, 2) + ' km', 'distância']);
+  if (pace) cells.push([pace, 'ritmo médio']);
+  if (num(a.kcal)) cells.push([Math.round(num(a.kcal)) + ' kcal', 'estimativa']);
+  const perRow = cells.length === 1 ? 1 : 2, cellH = 168, gap = 24;
+  for (let r = 0; r * perRow < cells.length; r++) {
+    const row = cells.slice(r * perRow, r * perRow + perRow);
+    const cw = (W - 144 - (row.length - 1) * gap) / row.length;
+    row.forEach(([v, l], i) => {
+      const cx = 72 + i * (cw + gap), cy = y + r * (cellH + gap);
+      x.fillStyle = '#141417'; x.beginPath(); x.roundRect(cx, cy, cw, cellH, 28); x.fill();
+      x.strokeStyle = '#26262c'; x.lineWidth = 2; x.stroke();
+      let fs = 72; x.font = '800 ' + fs + 'px system-ui, sans-serif';
+      while (fs > 40 && x.measureText(v).width > cw - 72) { fs -= 4; x.font = '800 ' + fs + 'px system-ui, sans-serif' }
+      x.fillStyle = '#f5f5f7'; x.fillText(fitText(x, v, cw - 72), cx + 40, cy + 92);
+      x.fillStyle = '#a1a1aa'; x.font = '500 34px system-ui, sans-serif';
+      x.fillText(fitText(x, l, cw - 72), cx + 40, cy + 140);
+    });
+  }
+  y += Math.ceil(cells.length / perRow) * (cellH + gap) - gap + 28;
+  const fy = Math.max(y + 30, H - 252);
+  x.strokeStyle = '#26262c'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(72, fy); x.lineTo(W - 72, fy); x.stroke();
+  x.fillStyle = '#fafafa'; x.font = '800 46px system-ui, sans-serif';
+  x.fillText('Cardio entregue.', 72, fy + 78);
+  x.fillStyle = '#a1a1aa'; x.font = '500 32px system-ui, sans-serif';
+  x.fillText('Constância vence motivação.', 72, fy + 130);
+  return cv;
+}
+let cShareBlob = null, cShareUrl = '', cShareAct = null, cShareFile = 'ares-gym-cardio.png';
+async function refreshCardioPreview() {
+  if (!cShareAct) return;
+  const cv = drawCardioCard(cShareAct, $('cShName') && $('cShName').checked);
+  cShareBlob = await new Promise(res => cv.toBlob(res, 'image/png'));
+  if (cShareUrl) URL.revokeObjectURL(cShareUrl);
+  cShareUrl = URL.createObjectURL(cShareBlob);
+  const img = $('cShareImg'); if (img) img.src = cShareUrl;
+}
+export async function openCardioShare(a, justFinished) {
+  if (!a) return;
+  cShareAct = a;
+  cShareFile = 'ares-gym-cardio-' + (a.day || todayKey()) + '.png';
+  const secs = num(a.secs) || Math.round(num(a.min) * 60);
+  C.openSheet(`<h2>${justFinished ? 'Cardio concluído! 💪' : 'Imagem do cardio'}</h2><p class="muted" style="font-size:12.5px;line-height:1.55">${justFinished ? 'Salvo no histórico: ' + (ACT_LABEL[a.type] || 'Cardio') + ' · ' + Math.round(secs / 60) + ' min' + (num(a.km) ? ' · ' + fmt(num(a.km), 2) + ' km' : '') + '. ' : ''}A imagem é gerada na hora — nada fica guardado no servidor.</p>
+  <label class="checkrow"><input type="checkbox" id="cShName" checked> ${subj().self ? 'Mostrar meu primeiro nome' : 'Mostrar o primeiro nome do aluno'}</label>
+  <img id="cShareImg" class="share-img" alt="Prévia da imagem do cardio">
+  <div class="footer-actions"><button class="btn" data-act="cardioShareSend">Compartilhar</button><button class="btn secondary" data-act="cardioShareDownload">Baixar imagem</button></div>
+  <button class="btn ghost block" data-act="closeSheet">${justFinished ? 'Continuar' : 'Fechar'}</button>`);
+  $('cShName').addEventListener('change', refreshCardioPreview);
+  await refreshCardioPreview();
+}
+
 export function renderFase3() {
   const sc = $('shareCard');
   if (sc) sc.innerHTML = `<div class="row top"><div><h3 class="section-title">Compartilhar evolução</h3><p class="muted sm">Gere uma imagem com seus números para baixar ou postar.</p></div><button class="btn small" data-act="shareOpen">Gerar imagem</button></div>`;
@@ -323,6 +411,19 @@ export const ACT = {
     document.body.appendChild(a); a.click(); a.remove();
   },
   workoutShare: d => { const sess = subj().sessions.find(x => x.id === d.id); if (sess) openWorkoutShare(sess, false) },
+  cardioShare: d => { const a = (subj().acts || []).find(x => x.id === d.id); if (a) openCardioShare(a, false) },
+  cardioShareDownload: () => {
+    if (!cShareBlob) return;
+    const a = document.createElement('a'); a.href = cShareUrl; a.download = cShareFile;
+    document.body.appendChild(a); a.click(); a.remove();
+  },
+  cardioShareSend: async () => {
+    if (!cShareBlob) return;
+    const file = new File([cShareBlob], cShareFile, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Meu cardio no ARES GYM' }) } catch { /* usuário cancelou */ }
+    } else { ACT.cardioShareDownload(); C.toast('Imagem baixada — é só postar onde quiser.') }
+  },
   workoutShareDownload: () => {
     if (!wShareBlob) return;
     const a = document.createElement('a'); a.href = wShareUrl; a.download = wShareFile;

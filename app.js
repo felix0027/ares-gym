@@ -143,6 +143,14 @@ function restoreActiveWorkout() {
   sel = id; saveActiveWorkout(null, true);
   return readActiveWorkout();
 }
+// Há treino de musculação ativo agora? (marcador válido ou rascunho de hoje)
+// Usado para não iniciar cardio por cima do treino — e vice-versa.
+function hasActiveWorkout() {
+  if (!me || !subj || !subj.self || !selfRole(me.role)) return false;
+  const m = readActiveWorkout();
+  if (m && validActiveSel(m.sel, m.day)) return true;
+  return !!draftActiveSel();
+}
 // Depois de go('workouts'): volta à rolagem/exercício e retoma o descanso.
 function applyActiveWorkout(m) {
   if (!m) return;
@@ -165,7 +173,7 @@ const TEMPLATE = {
   'Sábado · Opcional': [['Tríceps francês', '2', '10–12'], ['Tríceps corda', '2', '10–15'], ['Rosca direta barra W', '3', '8–12'], ['Rosca martelo', '2', '10–12'], ['Mesa flexora', '2', '10–15'], ['Panturrilha sentado', '3', '12–15']]
 };
 const templatePlan = () => ({ days: Object.entries(TEMPLATE).map(([name, l]) => ({ id: uid(), name, weekday: weekdayFromName(name), exercises: l.map(([n, s, r]) => ({ id: uid(), name: n, sets: s, reps: r, note: '', lib: '' })) })) });
-const freshState = () => ({ v: 3, weights: [], foods: [], foodDate: todayKey(), proteinGoal: 130, proteinLog: {}, recentFoods: [], drafts: {}, settings: { autoRest: true, rest: 90 }, mealsDone: {}, doneDays: {}, measures: [], waterLog: {}, waterGoal: 2000 });
+const freshState = () => ({ v: 3, weights: [], foods: [], foodDate: todayKey(), proteinGoal: 130, proteinLog: {}, recentFoods: [], drafts: {}, settings: { autoRest: true, rest: 90 }, mealsDone: {}, doneDays: {}, measures: [], waterLog: {}, waterGoal: 2000, cardioGoalMin: 150 });
 
 const errMsg = e => {
   const raw = String((e && (e.message || e.error_description || e.msg || e.error)) || '').trim();
@@ -333,7 +341,7 @@ async function boot(user) {
   try {
     if (me.role !== 'aluno') { try { await F.loadMine() } catch { } }
     if (me.role === 'admin') await loadConfig();
-    if (selfRole(me.role)) { await openSubject(me.uid, me, true); const active = restoreActiveWorkout(); if (!active) setSelDefault(); showScreen('shell'); go(active ? 'workouts' : 'home'); if (active) applyActiveWorkout(active); if (me.role === 'aluno') saveSummary() }
+    if (selfRole(me.role)) { await openSubject(me.uid, me, true); const cardio = F.activeCardioSession(); const active = cardio ? null : restoreActiveWorkout(); if (!active) setSelDefault(); showScreen('shell'); go(cardio ? 'cardio' : active ? 'workouts' : 'home'); if (cardio) F.openLiveCardio(); else if (active) applyActiveWorkout(active); if (me.role === 'aluno') saveSummary() }
     else { await loadUsers(); showScreen('shell'); go(me.role === 'admin' ? 'professors' : 'students') }
   } catch (e) { console.error(e); authFail('Erro ao carregar seus dados: ' + errMsg(e)); return }
   loadDB(() => { rerender(); if (page === 'library') renderLibResults(); paintLibStatus() });
@@ -1091,12 +1099,14 @@ document.addEventListener('visibilitychange', async () => {
   // Voltou da tela bloqueada/outro app com treino ativo: retorna à tela do
   // treino mesmo que ele tivesse navegado para outra aba antes de bloquear.
   if (wasHidden && me && subj && subj.self && selfRole(me.role) && billingStatus(mySub).key !== 'bloqueado') {
-    const active = restoreActiveWorkout();
+    const cardio = F.activeCardioSession();
+    if (cardio) { if (page !== 'cardio') go('cardio'); F.openLiveCardio(); }
+    const active = cardio ? null : restoreActiveWorkout();
     if (active && page !== 'workouts') { go('workouts'); applyActiveWorkout(active) }
     else if (active && !T.active) applyActiveWorkout(active);
   }
   wasHidden = false;
-  if (subj && subj.self && Object.values(S().drafts).some(d => d && d.startedAt)) wake();
+  if (subj && subj.self && (Object.values(S().drafts).some(d => d && d.startedAt) || (F.activeCardioSession() || {}).runningSince)) wake();
   if (me && currentUser) { try { const p = await getProfile(me.uid); if (p && p.active === false) authFail('Sua conta foi desativada.') } catch { } }
 });
 
@@ -1117,9 +1127,10 @@ const ACT = {
     const cur = $('pwCur').value, nw = $('pwNew').value, err = $('pwErr'); err.textContent = ''; if (nw.length < 8) { err.textContent = 'A nova senha precisa ter pelo menos 8 caracteres.'; return }
     try { registering = true; const { error: e1 } = await sb.auth.signInWithPassword({ email: currentUser.email, password: cur }); if (e1) throw e1; const { error: e2 } = await sb.auth.updateUser({ password: nw }); if (e2) throw e2; registering = false; $('pwCur').value = ''; $('pwNew').value = ''; toast('Senha atualizada!') } catch (e) { registering = false; err.textContent = errMsg(e) }
   },
-  startToday: () => { const s = suggestedDay(); if (s && !isDayDone(s)) sel = s.id; else if (!curDay() || isExtraDay()) { const f = subj.plan.days[0]; if (f) sel = f.id } if (sel && validActiveSel(sel, todayKey())) saveActiveWorkout(null, true); go('workouts') },
+  startToday: () => { if (F.activeCardioSession()) { toast('Você tem um cardio em andamento. Finalize ele antes de começar o treino.'); go('cardio'); F.openLiveCardio(); return } const s = suggestedDay(); if (s && !isDayDone(s)) sel = s.id; else if (!curDay() || isExtraDay()) { const f = subj.plan.days[0]; if (f) sel = f.id } if (sel && validActiveSel(sel, todayKey())) saveActiveWorkout(null, true); go('workouts') },
   choosePlan: () => { const s = suggestedDay(); sel = s ? s.id : (subj.plan.days[0] ? subj.plan.days[0].id : sel); go('workouts'); toast('Escolha qualquer treino do plano para fazer hoje.') },
   extraToday: () => {
+    if (F.activeCardioSession()) { toast('Você tem um cardio em andamento. Finalize ele antes de começar o treino.'); go('cardio'); F.openLiveCardio(); return }
     cleanOldExtraDrafts();
     sel = extraSelToday();
     const isNew = !S().drafts[sel];
@@ -1207,7 +1218,7 @@ const ACT = {
   resetPw: async d => { const u = usersCache.find(x => x.uid === d.id); try { const { error } = await sb.auth.resetPasswordForEmail(u.email, { redirectTo: location.origin + location.pathname }); if (error) throw error; toast('Link enviado para ' + u.email) } catch (e) { toast(errMsg(e)) } },
   openTimer: () => timerSheet(), tToggle: () => { ac(); toggleTimer() }, tReset: () => resetTimer(), tDismiss: () => dismissTimer(), tAdd: d => addTime(+d.s), tPreset: d => { ac(); T.label = 'DESCANSO'; T.total = +d.s; T.remaining = +d.s; T.active = true; runTimer() }
 };
-F.init({ sb, me: () => me, subj: () => subj, state: () => S(), toast, openSheet, closeSheet, rerender, saveStateNow, saveSummary, findEx, curDay, savePlan, saveDiet, setSel: id => { sel = id }, wake, releaseWake, tone, applyInterval, startTimer: startRest, addPicked });
+F.init({ sb, me: () => me, subj: () => subj, state: () => S(), toast, openSheet, closeSheet, rerender, saveStateNow, saveSummary, findEx, curDay, savePlan, saveDiet, setSel: id => { sel = id }, wake, releaseWake, tone, applyInterval, startTimer: startRest, addPicked, hasActiveWorkout, openCardioShare: (a, j) => F3.openCardioShare(a, j) });
 EV.init({ subj: () => subj, weekStreak, est1RM, openSheet, toast, saveStateNow, onRender: () => F3.renderFase3() });
 F3.init({ subj: () => subj, weekStreak, openSheet, closeSheet, toast, errMsg });
 Object.assign(ACT, F.ACT, EV.ACT, F3.ACT);
@@ -1269,6 +1280,7 @@ else {
    nada de banner por cima do descanso nem reload no meio da sessão. */
 let swReg = null, swWaiting = null, swDismissed = false, swUpdating = false, swReloaded = false, swLastCheck = 0, swRetryTimer = null;
 function workoutOnScreen() {
+  if (document.querySelector('.cardio-live')) return true; // cardio ao vivo na tela
   if (page !== 'workouts') return false;
   try { const m = readActiveWorkout(); return !!(m && m.day === todayKey()) } catch { return false }
 }

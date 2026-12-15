@@ -206,17 +206,197 @@ export function stopIntervals() { clearInterval(IV.t); IV.t = null }
 
 /* ============ cardio ============ */
 const mon = () => keyOf(mondayOf(new Date()));
+const actMin = a => num(a.secs) ? num(a.secs) / 60 : num(a.min);
+const cardioGoal = () => { const v = Math.round(num(G().state && G().state.cardioGoalMin)); return v > 0 ? v : 150 };
+const CARDIO_PRESETS = [['caminhada', 'Caminhada'], ['corrida', 'Corrida'], ['bike', 'Bike'], ['esteira', 'Esteira'], ['escada', 'Escada'], ['eliptico', 'Elíptico'], ['natacao', 'Natação'], ['outro', 'Outro']];
+const GOAL_PRESETS = [10, 20, 30, 45];
+
+/* --- sessão ao vivo: marcador local por usuário, igual ao treino ativo.
+   O tempo é sempre calculado por timestamps (início do trecho em andamento
+   + tempo já acumulado), nunca por contagem de intervalos: bloquear a tela,
+   trocar de app ou recarregar não atrasa nem adianta o cronômetro. --- */
+const cardioKey = () => 'aresActiveCardio:' + (C.me() && C.me().uid);
+export function activeCardioSession() {
+  if (!C || !C.me()) return null;
+  try {
+    const x = JSON.parse(localStorage.getItem(cardioKey()));
+    if (!x || !x.type || !x.startedAt) return null;
+    // Esquecida rodando por mais de 12h: pausa e trava em 12h, em vez de
+    // restaurar um cronômetro absurdo de dias.
+    if (x.runningSince && cardioElapsedMs(x) > 12 * 3600e3) {
+      x.elapsedBeforeMs = 12 * 3600e3; x.runningSince = 0; saveCardioSession(x);
+    }
+    return x;
+  } catch { return null }
+}
+function saveCardioSession(x) { try { localStorage.setItem(cardioKey(), JSON.stringify(x)) } catch { } }
+function clearCardioSession() { try { localStorage.removeItem(cardioKey()) } catch { } }
+const cardioElapsedMs = x => Math.max(0, (x.elapsedBeforeMs || 0) + (x.runningSince ? Date.now() - x.runningSince : 0));
+const cardioSecs = x => Math.floor(cardioElapsedMs(x) / 1000);
+
+let pickType = 'caminhada', pickGoal = 30;
+function startSheet() {
+  const s = G(); if (!s.self) return;
+  if (activeCardioSession()) { openLiveCardio(); return }
+  if (C.hasActiveWorkout && C.hasActiveWorkout()) {
+    C.openSheet(`<h2>Treino em andamento</h2><p class="muted" style="font-size:13.5px;line-height:1.6">Você já tem um treino de musculação ativo. Conclua ou descarte ele antes de iniciar o cardio — assim os dois não se misturam no histórico.</p><button class="btn block" data-act="closeSheet">Entendi</button>`);
+    return;
+  }
+  paintStartSheet();
+}
+function paintStartSheet() {
+  C.openSheet(`<h2>Iniciar cardio</h2><p class="muted" style="font-size:13px;line-height:1.55">Escolha a atividade e, se quiser, uma meta de tempo. A distância você ajusta durante, sem GPS.</p>
+  <div class="eyebrow" style="margin:6px 0 8px">ATIVIDADE</div>
+  <div class="cardio-chips">${CARDIO_PRESETS.map(([k, l]) => `<button class="cardio-chip ${pickType === k ? 'on' : ''}" data-act="cardioPickType" data-t="${esc(k)}">${l}</button>`).join('')}</div>
+  <div class="eyebrow" style="margin:16px 0 8px">META DE TEMPO (OPCIONAL)</div>
+  <div class="cardio-chips">${GOAL_PRESETS.map(v => `<button class="cardio-chip ${pickGoal === v ? 'on' : ''}" data-act="cardioPickGoal" data-v="${v}">${v} min</button>`).join('')}<button class="cardio-chip ${pickGoal === 0 ? 'on' : ''}" data-act="cardioPickGoal" data-v="0">Livre</button></div>
+  <button class="btn block cardio-bigbtn" data-act="cardioGo" style="margin-top:20px">▶ Começar agora</button>`);
+}
+function startLiveCardio() {
+  const s = G(); if (!s.self) return;
+  if (C.hasActiveWorkout && C.hasActiveWorkout()) { C.toast('Conclua o treino de musculação antes de iniciar o cardio.'); return }
+  const now = Date.now();
+  saveCardioSession({ type: pickType, goalMin: pickGoal || 0, startedAt: now, runningSince: now, elapsedBeforeMs: 0, km: 0, goalNotified: false });
+  C.closeSheet(); C.wake(); openLiveCardio();
+}
+
+/* --- tela cheia da sessão ao vivo --- */
+let liveIv = null;
+export function openLiveCardio() {
+  const x = activeCardioSession(); if (!x) return;
+  let el = $('cardioLive');
+  if (!el) { el = document.createElement('div'); el.id = 'cardioLive'; el.className = 'cardio-live'; document.body.appendChild(el) }
+  el.innerHTML = `<div class="cl-inner">
+    <div class="cl-top"><span class="cl-badge" id="clBadge"></span><button class="cl-min" data-act="cardioMinimize" aria-label="Voltar sem encerrar">⌄ Voltar</button></div>
+    <div class="cl-type">${esc(E.actLabel(x.type))}</div>
+    <div class="cl-clock" id="clClock">0:00</div>
+    <div class="cl-goal" id="clGoal"></div>
+    <div class="cl-bar"><i id="clProg"></i></div>
+    <div class="cl-stats">
+      <div><strong id="clKm">0,00 km</strong><small>distância</small></div>
+      <div><strong id="clPace">—</strong><small>ritmo</small></div>
+    </div>
+    <div class="cl-dist">
+      <button class="btn secondary" data-act="cardioKmAdd" data-v="0.5">+0,5 km</button>
+      <button class="btn secondary" data-act="cardioKmAdd" data-v="1">+1 km</button>
+      <button class="btn ghost" data-act="cardioKmEdit">Editar distância</button>
+    </div>
+    <div class="cl-edit hidden" id="clEdit">
+      <input id="clKmInput" class="wide-input" inputmode="decimal" placeholder="Ex.: 3,2">
+      <button class="btn" data-act="cardioKmSave">Salvar km</button>
+    </div>
+    <button class="btn block cardio-bigbtn" id="clToggle" data-act="cardioToggle"></button>
+    <div class="footer-actions">
+      <button class="btn secondary" data-act="cardioFinish">Finalizar</button>
+      <button class="btn ghost" data-act="cardioCancel">Cancelar</button>
+    </div>
+    <p class="cl-hint">Pode bloquear a tela ou sair do app: ao voltar, o cardio continua daqui. Sem GPS — a distância é a que você marcar.</p>
+  </div>`;
+  document.body.style.overflow = 'hidden';
+  paintLive(); clearInterval(liveIv); liveIv = setInterval(paintLive, 250);
+  if (x.runningSince) C.wake();
+}
+function closeLiveCardio() {
+  clearInterval(liveIv); liveIv = null;
+  const el = $('cardioLive'); if (el) el.remove();
+  if ($('sheet').classList.contains('hidden')) document.body.style.overflow = '';
+}
+function paintLive() {
+  const x = activeCardioSession(), clock = $('clClock');
+  if (!x || !clock) { clearInterval(liveIv); return }
+  const secs = cardioSecs(x), km = num(x.km), goalSecs = (x.goalMin || 0) * 60;
+  clock.textContent = E.fmtDur(secs);
+  $('clBadge').textContent = x.runningSince ? '● EM ANDAMENTO' : '❚❚ PAUSADO';
+  $('clBadge').classList.toggle('paused', !x.runningSince);
+  $('clKm').textContent = fmt(km, 2) + ' km';
+  $('clPace').textContent = km > 0 && secs > 0 ? E.fmtPace(secs, km, x.type) : '—';
+  $('clToggle').textContent = x.runningSince ? '❚❚ Pausar' : '▶ Continuar';
+  const prog = $('clProg'), goal = $('clGoal');
+  if (goalSecs) {
+    prog.style.width = Math.min(100, secs / goalSecs * 100) + '%';
+    goal.textContent = secs >= goalSecs ? 'Meta de ' + x.goalMin + ' min batida! 🎉' : 'Meta: ' + x.goalMin + ' min · faltam ' + E.fmtDur(goalSecs - secs);
+    if (secs >= goalSecs && !x.goalNotified) {
+      x.goalNotified = true; saveCardioSession(x); C.tone(1175, 500);
+      try { navigator.vibrate && navigator.vibrate([120, 60, 200]) } catch { }
+      C.toast('Meta de cardio batida! 🎉');
+    }
+  } else { prog.style.width = '0%'; goal.textContent = 'Tempo livre — sem meta' }
+}
+function toggleLiveCardio() {
+  const x = activeCardioSession(); if (!x) return;
+  if (x.runningSince) { x.elapsedBeforeMs = cardioElapsedMs(x); x.runningSince = 0; C.releaseWake() }
+  else { x.runningSince = Date.now(); C.wake() }
+  saveCardioSession(x); paintLive();
+}
+function finishLiveCardio() {
+  const x = activeCardioSession(); if (!x) return;
+  const secs = cardioSecs(x);
+  if (secs < 10) { if (!confirm('Só ' + secs + 's de cardio. Finalizar mesmo assim?')) return }
+  else if (!confirm('Finalizar o cardio? ' + E.fmtDur(secs) + (num(x.km) ? ' · ' + fmt(num(x.km), 2) + ' km' : '') + ' entra no seu histórico.')) return;
+  const s = G(), min = Math.round(secs / 6) / 10, kg = ((C.state().weights || []).slice(-1)[0] || {}).weight;
+  const a = {
+    id: newId(), date: new Date(x.startedAt).toISOString(), day: keyOf(new Date(x.startedAt)),
+    type: x.type, min, km: num(x.km) || '', secs, effort: '', notes: '',
+    kcal: E.kcalEstimate(x.type, min, kg), source: 'ao vivo'
+  };
+  insertRows('activities', [activityToRow(s.uid, clean(a))]).catch(() => C.toast('Não foi possível salvar na nuvem agora.'));
+  s.acts = [...(s.acts || []), a]; C.saveSummary();
+  clearCardioSession(); closeLiveCardio(); C.releaseWake(); C.tone(1175, 400);
+  renderCardio();
+  if (C.openCardioShare) C.openCardioShare(a, true);
+  else C.toast('Cardio salvo! 💪');
+}
+function cancelLiveCardio() {
+  const x = activeCardioSession(); if (!x) return;
+  if (!confirm('Cancelar este cardio? O tempo de ' + E.fmtDur(cardioSecs(x)) + ' não será salvo.')) return;
+  clearCardioSession(); closeLiveCardio(); C.releaseWake(); renderCardio(); C.toast('Cardio cancelado.');
+}
+
+/* --- tela de cardio: semana, meta, recordes, histórico --- */
 export function renderCardio() {
-  const s = G(), self = s.self, acts = (s.acts || []).slice().sort((a, b) => b.date.localeCompare(a.date)), wk = acts.filter(a => a.day >= mon());
-  const km = wk.reduce((t, a) => t + num(a.km), 0), mn = wk.reduce((t, a) => t + num(a.min), 0);
-  $('cardioBody').innerHTML = `<div><div class="eyebrow">${self ? 'Seus treinos fora da musculação' : 'Atividades do aluno'}</div><h2 class="page-title">Cardio</h2><p class="muted" style="font-size:13px">Caminhada, corrida, bicicleta, natação e outras atividades.</p></div>
-  <div class="stats"><div class="stat"><div class="label">ESTA SEMANA</div><div class="value">${fmt(km, 1)}</div><div class="sub">km</div></div><div class="stat"><div class="label">TEMPO</div><div class="value">${Math.round(mn)}</div><div class="sub">minutos · ${wk.length} atividade${wk.length === 1 ? '' : 's'}</div></div></div>
-  ${self ? `<div class="footer-actions"><button class="btn" data-act="actNew">+ Registrar atividade</button><button class="btn secondary" data-act="actImport">Importar GPX/TCX</button></div><p class="notice">GPX e TCX são os arquivos que Strava, Garmin, relógios e apps de corrida permitem exportar.</p>` : ''}
-  <div class="stack">${acts.slice(0, 40).map(a => `<button class="urow" data-act="actView" data-id="${esc(safeId(a.id))}"><div class="routebox">${E.routeSvg(a.track, 64, 48) || ic('trend', 22)}</div><div class="uinfo"><strong>${esc(E.actLabel(a.type))}${num(a.km) ? ' · ' + fmt(num(a.km), 2) + ' km' : ''}</strong><small>${a.day.slice(8)}/${a.day.slice(5, 7)} · ${Math.round(num(a.min))} min${num(a.km) ? ' · ' + E.fmtPace(num(a.min) * 60, a.km, a.type) : ''}</small></div>${ic('chevron', 18)}</button>`).join('') || `<div class="empty">${self ? 'Nenhuma atividade ainda. Registre a primeira ou importe um arquivo do seu relógio/app.' : 'O aluno ainda não registrou atividades.'}</div>`}</div>`;
+  const s = G(), self = s.self, acts = (s.acts || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const monday = mondayOf(new Date()), wkStart = keyOf(monday);
+  const wk = acts.filter(a => a.day >= wkStart);
+  const wkMin = wk.reduce((t, a) => t + actMin(a), 0), wkKm = wk.reduce((t, a) => t + num(a.km), 0);
+  const goal = cardioGoal(), pct = Math.min(100, Math.round(wkMin / goal * 100));
+  const L = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], tk = todayKey();
+  const perDay = L.map((l, i) => { const d = new Date(monday); d.setDate(d.getDate() + i); const k = keyOf(d); return { l, k, min: acts.filter(a => a.day === k).reduce((t, a) => t + actMin(a), 0) } });
+  const maxDay = Math.max(30, ...perDay.map(d => d.min));
+  // recordes (histórico todo)
+  const bestKm = acts.filter(a => num(a.km) > 0).sort((a, b) => num(b.km) - num(a.km))[0];
+  const bestTime = acts.slice().sort((a, b) => actMin(b) - actMin(a))[0];
+  const paceActs = acts.filter(a => (a.type === 'corrida' || a.type === 'caminhada') && num(a.km) >= 0.5 && actMin(a) > 0)
+    .sort((a, b) => (actMin(a) * 60 / num(a.km)) - (actMin(b) * 60 / num(b.km)));
+  const bestPace = paceActs[0];
+  const rec = (label, val, sub) => `<div class="cardio-rec"><small>${label}</small><strong>${val}</strong><span>${sub}</span></div>`;
+  const live = self ? activeCardioSession() : null;
+  $('cardioBody').innerHTML = `<div><div class="eyebrow">${self ? 'Seus treinos fora da musculação' : 'Atividades do aluno'}</div><h2 class="page-title">Cardio</h2><p class="muted" style="font-size:13px">${self ? 'Inicie agora e acompanhe ao vivo, ou registre um cardio que já fez.' : 'Semana, recordes e histórico do aluno.'}</p></div>
+  ${live ? `<button class="cardio-live-banner" data-act="cardioResume"><span>● ${esc(E.actLabel(live.type))} em andamento · ${E.fmtDur(cardioSecs(live))}${live.runningSince ? '' : ' (pausado)'}</span><strong>Continuar ›</strong></button>` : ''}
+  ${self && !live ? `<button class="btn block cardio-bigbtn" data-act="cardioStart">▶ Iniciar cardio</button>` : ''}
+  <div class="card stack cardio-week">
+    <div class="row"><h3 class="section-title">Esta semana</h3>${self ? `<button class="btn small ghost" data-act="cardioGoalEdit">Meta: ${goal} min</button>` : `<span class="badge plain">Meta: ${goal} min</span>`}</div>
+    <div class="cardio-week-top"><strong>${Math.round(wkMin)} <small>de ${goal} min</small></strong><span>${wkMin >= goal ? 'Meta batida! 🎉' : 'faltam ' + Math.ceil(goal - wkMin) + ' min'} · ${fmt(wkKm, 1)} km · ${wk.length} atividade${wk.length === 1 ? '' : 's'}</span></div>
+    <div class="dbar ${wkMin > goal ? 'over' : ''}"><i style="width:${pct}%"></i></div>
+    <div class="dweek">${perDay.map(d => `<div class="dweek-day ${d.k === tk ? 'today' : ''}"><span>${d.l}</span><div class="dweek-bar"><i style="height:${Math.round(d.min / maxDay * 100)}%"></i></div><strong>${d.min ? Math.round(d.min) : '·'}</strong><small>${d.min ? 'min' : ''}</small></div>`).join('')}</div>
+  </div>
+  ${acts.length ? `<div class="cardio-recs">
+    ${bestKm ? rec('MAIOR DISTÂNCIA', fmt(num(bestKm.km), 2) + ' km', E.actLabel(bestKm.type) + ' · ' + bestKm.day.slice(8) + '/' + bestKm.day.slice(5, 7)) : rec('MAIOR DISTÂNCIA', '—', 'sem distância registrada')}
+    ${bestPace ? rec('MELHOR RITMO', E.fmtPace(actMin(bestPace) * 60, bestPace.km, bestPace.type), E.actLabel(bestPace.type) + ' · ' + fmt(num(bestPace.km), 2) + ' km') : rec('MELHOR RITMO', '—', 'corrida/caminhada com km')}
+    ${bestTime && actMin(bestTime) ? rec('MAIOR TEMPO', E.fmtDur(actMin(bestTime) * 60), E.actLabel(bestTime.type) + ' · ' + bestTime.day.slice(8) + '/' + bestTime.day.slice(5, 7)) : rec('MAIOR TEMPO', '—', '')}
+  </div>` : ''}
+  ${self ? `<div class="footer-actions"><button class="btn secondary" data-act="actNew">Registrar cardio feito</button><button class="btn ghost" data-act="actImport">Importar GPX/TCX</button></div><p class="notice">GPX e TCX são os arquivos que Strava, Garmin, relógios e apps de corrida permitem exportar.</p>` : ''}
+  <h3 class="section-title">Histórico</h3>
+  <div class="stack">${acts.slice(0, 40).map(a => `<button class="urow" data-act="actView" data-id="${esc(safeId(a.id))}"><div class="routebox">${E.routeSvg(a.track, 64, 48) || ic('trend', 22)}</div><div class="uinfo"><strong>${esc(E.actLabel(a.type))}${num(a.km) ? ' · ' + fmt(num(a.km), 2) + ' km' : ''}</strong><small>${a.day.slice(8)}/${a.day.slice(5, 7)} · ${Math.round(actMin(a))} min${num(a.km) ? ' · ' + E.fmtPace(actMin(a) * 60, a.km, a.type) : ''}${a.source === 'ao vivo' ? ' · ao vivo' : ''}</small></div>${ic('chevron', 18)}</button>`).join('') || `<div class="empty">${self ? 'Nenhum cardio ainda. Toque em “Iniciar cardio” e faça o primeiro.' : 'O aluno ainda não registrou atividades.'}</div>`}</div>`;
+}
+function cardioGoalSheet() {
+  C.openSheet(`<h2>Meta semanal de cardio</h2><p class="muted" style="font-size:13px;line-height:1.55">Quantos minutos de cardio por semana você quer fazer? Vale de segunda a domingo.</p>
+  <div class="cardio-chips">${[60, 90, 120, 150, 180, 240].map(v => `<button class="cardio-chip ${cardioGoal() === v ? 'on' : ''}" data-act="cardioGoalSave" data-v="${v}">${v} min</button>`).join('')}</div>
+  <div class="field" style="margin-top:14px"><label>OU DIGITE (MIN/SEMANA)</label><input id="cGoal" class="wide-input" type="number" inputmode="numeric" min="10" max="2000" step="10" value="${esc(cardioGoal())}"></div>
+  <button class="btn block" data-act="cardioGoalSave">Salvar meta</button>`);
 }
 function actForm(pre) {
   const day = pre && pre.startISO ? keyOf(new Date(pre.startISO)) : todayKey();
-  C.openSheet(`<h2>${pre ? 'Importar atividade' : 'Registrar atividade'}</h2>${pre && pre.track ? `<div class="card" style="color:var(--text);padding:10px">${E.routeSvg(pre.track, 320, 150)}</div>` : ''}<div class="field"><label>TIPO</label><select id="aType" class="sel">${E.ACT_TYPES.map(([k, l]) => `<option value="${esc(k)}" ${pre && pre.sport === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div class="two"><div class="field"><label>DATA</label><input id="aDate" class="wide-input" type="date" value="${esc(day)}" max="${todayKey()}"></div><div class="field"><label>ESFORÇO (1 A 10)</label><select id="aEff" class="sel"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option>${n}</option>`).join('')}</select></div></div><div class="two"><div class="field"><label>DURAÇÃO (MIN)</label><input id="aMin" class="wide-input" inputmode="decimal" value="${esc(pre && pre.secs ? Math.round(pre.secs / 60) : '')}"></div><div class="field"><label>DISTÂNCIA (KM)</label><input id="aKm" class="wide-input" inputmode="decimal" value="${esc(pre ? pre.km : '')}"></div></div><div class="field"><label>NOTAS (OPCIONAL)</label><textarea id="aNotes" class="wide-input" placeholder="Como foi? Percurso, clima, sensação…"></textarea></div><button class="btn block" data-act="actSave">Salvar atividade</button>`);
+  C.openSheet(`<h2>${pre ? 'Importar atividade' : 'Registrar cardio feito'}</h2>${pre && pre.track ? `<div class="card" style="color:var(--text);padding:10px">${E.routeSvg(pre.track, 320, 150)}</div>` : ''}<div class="field"><label>TIPO</label><select id="aType" class="sel">${E.ACT_TYPES.map(([k, l]) => `<option value="${esc(k)}" ${pre && pre.sport === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div class="two"><div class="field"><label>DATA</label><input id="aDate" class="wide-input" type="date" value="${esc(day)}" max="${todayKey()}"></div><div class="field"><label>ESFORÇO (1 A 10)</label><select id="aEff" class="sel"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option>${n}</option>`).join('')}</select></div></div><div class="two"><div class="field"><label>DURAÇÃO (MIN)</label><input id="aMin" class="wide-input" inputmode="decimal" value="${esc(pre && pre.secs ? Math.round(pre.secs / 60) : '')}"></div><div class="field"><label>DISTÂNCIA (KM)</label><input id="aKm" class="wide-input" inputmode="decimal" value="${esc(pre ? pre.km : '')}"></div></div><div class="field"><label>NOTAS (OPCIONAL)</label><textarea id="aNotes" class="wide-input" placeholder="Como foi? Percurso, clima, sensação…"></textarea></div><button class="btn block" data-act="actSave">Salvar atividade</button>`);
   actPre = pre || null;
 }
 let actPre = null;
@@ -227,7 +407,7 @@ async function importTrackFile(inp) {
 function actView(id) {
   const s = G(), a = (s.acts || []).find(x => x.id === id); if (!a) return;
   const cell = (l, v) => v ? `<div><b>${v}</b><small>${l}</small></div>` : '';
-  C.openSheet(`<h2>${esc(E.actLabel(a.type))}</h2><p class="muted" style="font-size:12px">${new Date(a.date).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</p>${a.track ? `<div class="card" style="color:var(--text);padding:10px">${E.routeSvg(a.track, 320, 190)}</div>` : ''}<div class="sum">${cell('DISTÂNCIA', num(a.km) ? fmt(num(a.km), 2) + ' km' : '')}${cell('TEMPO', num(a.min) ? E.fmtDur(num(a.secs) || num(a.min) * 60) : '')}${cell('RITMO', num(a.km) ? E.fmtPace(num(a.secs) || num(a.min) * 60, a.km, a.type) : '')}${cell('ELEVAÇÃO', a.gain ? '+' + a.gain + ' m' : '')}${cell('CALORIAS*', a.kcal ? a.kcal + ' kcal' : '')}${cell('ESFORÇO', a.effort ? a.effort + '/10' : '')}</div>${a.notes ? `<div class="card"><p style="font-size:13.5px;line-height:1.6;white-space:pre-wrap">${esc(a.notes)}</p></div>` : ''}<p class="notice">*Estimativa por tipo de atividade e peso corporal. Não substitui medição por relógio.</p>${s.self ? `<button class="btn danger block" data-act="actDel" data-id="${esc(safeId(a.id))}">Excluir atividade</button>` : ''}<button class="btn ghost block" data-act="closeSheet">Fechar</button>`);
+  C.openSheet(`<h2>${esc(E.actLabel(a.type))}</h2><p class="muted" style="font-size:12px">${new Date(a.date).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</p>${a.track ? `<div class="card" style="color:var(--text);padding:10px">${E.routeSvg(a.track, 320, 190)}</div>` : ''}<div class="sum">${cell('DISTÂNCIA', num(a.km) ? fmt(num(a.km), 2) + ' km' : '')}${cell('TEMPO', num(a.min) ? E.fmtDur(num(a.secs) || num(a.min) * 60) : '')}${cell('RITMO', num(a.km) ? E.fmtPace(num(a.secs) || num(a.min) * 60, a.km, a.type) : '')}${cell('ELEVAÇÃO', a.gain ? '+' + a.gain + ' m' : '')}${cell('CALORIAS*', a.kcal ? a.kcal + ' kcal' : '')}${cell('ESFORÇO', a.effort ? a.effort + '/10' : '')}</div>${a.notes ? `<div class="card"><p style="font-size:13.5px;line-height:1.6;white-space:pre-wrap">${esc(a.notes)}</p></div>` : ''}<p class="notice">*Estimativa por tipo de atividade e peso corporal. Não substitui medição por relógio.</p><button class="btn secondary block" data-act="cardioShare" data-id="${esc(safeId(a.id))}">Gerar imagem deste cardio</button>${s.self ? `<button class="btn danger block" data-act="actDel" data-id="${esc(safeId(a.id))}">Excluir atividade</button>` : ''}<button class="btn ghost block" data-act="closeSheet">Fechar</button>`);
 }
 
 /* ============ recados ============ */
@@ -347,6 +527,18 @@ export const ACT = {
   ivSkip: () => ivNext(), ivStop: () => { if (!confirm('Encerrar os intervalos?')) return; stopIntervals(); C.releaseWake(); C.closeSheet() },
   ivSave: () => { const n = Math.max(0, parseInt($('ivRounds').value) || 0); C.applyInterval(IV.eid, n); C.closeSheet(); C.toast('Rodadas salvas!') },
   timeStart: d => C.startTimer(+d.s || 30, 'EXERCÍCIO'),
+  cardioStart: () => startSheet(), cardioResume: () => openLiveCardio(),
+  cardioPickType: d => { pickType = d.t; paintStartSheet() },
+  cardioPickGoal: d => { pickGoal = +d.v || 0; paintStartSheet() },
+  cardioGo: () => startLiveCardio(),
+  cardioToggle: () => toggleLiveCardio(),
+  cardioMinimize: () => { closeLiveCardio(); renderCardio(); C.toast('Cardio continua rodando — volte pela tela de Cardio.') },
+  cardioKmAdd: d => { const x = activeCardioSession(); if (!x) return; x.km = Math.round((num(x.km) + num(d.v)) * 100) / 100; saveCardioSession(x); paintLive() },
+  cardioKmEdit: () => { const x = activeCardioSession(), box = $('clEdit'); if (!x || !box) return; box.classList.toggle('hidden'); $('clKmInput').value = num(x.km) ? String(num(x.km)).replace('.', ',') : ''; if (!box.classList.contains('hidden')) $('clKmInput').focus() },
+  cardioKmSave: () => { const x = activeCardioSession(); if (!x) return; const v = num($('clKmInput').value); if (v < 0 || v > 1000) { alert('Digite a distância em km, ex.: 3,2'); return } x.km = Math.round(v * 100) / 100; saveCardioSession(x); $('clEdit').classList.add('hidden'); paintLive() },
+  cardioFinish: () => finishLiveCardio(), cardioCancel: () => cancelLiveCardio(),
+  cardioGoalEdit: () => cardioGoalSheet(),
+  cardioGoalSave: d => { const v = Math.round(num(d && d.v) || num(($('cGoal') || {}).value)); if (!v || v < 10 || v > 2000) { alert('Informe uma meta entre 10 e 2.000 min por semana.'); return } C.state().cardioGoalMin = v; C.saveStateNow(); C.closeSheet(); renderCardio(); C.toast('Meta semanal: ' + v + ' min de cardio.') },
   actNew: () => actForm(null), actImport: () => $('trackFile').click(), actView: d => actView(d.id),
   actSave: () => {
     const s = G(), min = num($('aMin').value), km = num($('aKm').value); if (!min && !km) { alert('Informe a duração ou a distância.'); return }
