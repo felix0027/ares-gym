@@ -1,6 +1,6 @@
 // ARES GYM — Fase 3: fotos de progresso (bucket privado, URL assinada)
 // e exportar evolução (imagem via canvas, baixar/compartilhar).
-import { $, esc, num, fmt, todayKey, dayLabel } from './util.js';
+import { $, esc, num, fmt, todayKey, dayLabel, exFor, exName } from './util.js';
 import { listPhotos, uploadPhoto, deletePhoto, signedPhotoUrls, newId } from './data.js';
 
 let C = null;
@@ -104,17 +104,42 @@ function shareStats() {
   };
 }
 
-function drawShareCard(opts) {
-  const st = shareStats(), W = 1080, H = 1350;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const x = cv.getContext('2d');
+
+// Fundo + logo + rodapé comuns aos cartões compartilháveis (1080×1350).
+function drawBrand(x, W, H) {
   x.fillStyle = '#09090b'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#a3e635'; x.fillRect(0, 0, W, 14);
-  // logo
   x.fillStyle = '#a3e635'; x.beginPath(); x.roundRect(72, 72, 104, 104, 26); x.fill();
   x.fillStyle = '#09090b'; x.font = '900 68px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('A', 124, 148);
   x.textAlign = 'left'; x.fillStyle = '#fafafa'; x.font = '800 54px system-ui, sans-serif'; x.fillText('ARES GYM', 208, 128);
   x.fillStyle = '#a1a1aa'; x.font = '500 30px system-ui, sans-serif'; x.fillText('Treino · Dieta · Evolução', 210, 172);
+  x.fillStyle = '#71717a'; x.font = '500 28px system-ui, sans-serif';
+  x.fillText('@treinecom.ares', 72, H - 64);
+}
+// Corta o texto com reticências para caber em maxW (fonte já definida em x).
+function fitText(x, txt, maxW) {
+  txt = String(txt || '');
+  if (x.measureText(txt).width <= maxW) return txt;
+  while (txt.length > 1 && x.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1).trimEnd();
+  return txt + '…';
+}
+// Quebra em até 2 linhas; a segunda é cortada com reticências se precisar.
+function wrap2(x, txt, maxW) {
+  const words = String(txt || '').split(/\s+/).filter(Boolean), lines = [''];
+  words.forEach(w => {
+    const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w;
+    if (x.measureText(t).width <= maxW || !lines[lines.length - 1]) lines[lines.length - 1] = t;
+    else if (lines.length < 2) lines.push(w);
+    else lines[1] += ' ' + w;
+  });
+  return lines.map((l, i) => i === 1 ? fitText(x, l, maxW) : l);
+}
+
+function drawShareCard(opts) {
+  const st = shareStats(), W = 1080, H = 1350;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  drawBrand(x, W, H);
   x.fillStyle = '#fafafa'; x.font = '800 64px system-ui, sans-serif';
   x.fillText(opts.name ? 'Evolução de ' + String(subj().profile.name).split(' ')[0] : 'Minha evolução', 72, 300);
   x.fillStyle = '#a1a1aa'; x.font = '500 32px system-ui, sans-serif';
@@ -136,8 +161,6 @@ function drawShareCard(opts) {
     x.fillStyle = '#a3e635'; x.font = '800 58px system-ui, sans-serif'; x.fillText(v, cx + 36, cy + 84);
     x.fillStyle = '#d4d4d8'; x.font = '500 29px system-ui, sans-serif'; x.fillText(l, cx + 36, cy + 132);
   });
-  x.fillStyle = '#71717a'; x.font = '500 28px system-ui, sans-serif';
-  x.fillText('@treinecom.ares', 72, H - 64);
   return cv;
 }
 
@@ -149,6 +172,134 @@ async function refreshSharePreview() {
   if (shareUrl) URL.revokeObjectURL(shareUrl);
   shareUrl = URL.createObjectURL(shareBlob);
   $('shareImg').src = shareUrl;
+}
+
+/* ================= imagem do treino concluído =================
+   Gerada na hora a partir dos dados da sessão salva — nenhuma imagem
+   fica guardada no servidor, então não pesa e não expira: o histórico
+   regenera a mesma imagem quando quiser, inclusive de treinos antigos. */
+const entrySets = e => (e.setsData && e.setsData.length) || num(e.sets) || 0;
+const entryMaxLoad = e => Math.max(num(e.load), ...((e.setsData || []).map(r => num(r.kg))), 0);
+// Nome em português: o salvo já é PT; histórico antigo em inglês com
+// vínculo de biblioteca é traduzido quando a biblioteca já carregou.
+const entryName = e => { const lib = exFor({ name: e.exercise, lib: e.lib }); return lib ? exName(lib) : (e.exercise || 'Exercício') };
+function entryBest(e) {
+  const sd = e.setsData || [], kg = entryMaxLoad(e);
+  if (kg > 0) return fmt(kg) + ' kg';
+  const secs = Math.max(0, ...sd.map(r => num(r.secs)));
+  if (secs > 0) return secs >= 60 ? Math.floor(secs / 60) + 'min' + (secs % 60 ? ' ' + (secs % 60) + 's' : '') : secs + 's';
+  const km = Math.max(0, ...sd.map(r => num(r.km)));
+  if (km > 0) return fmt(km) + ' km';
+  const rounds = Math.max(0, ...sd.map(r => num(r.rounds)));
+  if (rounds > 0) return rounds + (rounds === 1 ? ' round' : ' rounds');
+  return entrySets(e) ? entrySets(e) + (entrySets(e) === 1 ? ' série' : ' séries') : '';
+}
+function workoutStats(sess) {
+  const all = sess.entries || [];
+  const done = all.filter(e => e.done || entrySets(e) > 0);
+  const entries = done.length ? done : all;
+  const sets = num(sess.sets) || entries.reduce((n, e) => n + entrySets(e), 0);
+  const vol = num(sess.volume) || entries.reduce((n, e) => n + (e.setsData || []).reduce((m, r) => m + num(r.kg) * num(r.reps), 0), 0);
+  const top = entries.slice().sort((a, b) => entryMaxLoad(b) - entryMaxLoad(a) || entrySets(b) - entrySets(a));
+  return { entries, sets, vol: Math.round(vol), top, prs: sess.prs || [], min: sess.duration ? Math.max(1, Math.round(sess.duration / 60)) : 0 };
+}
+
+function drawWorkoutCard(sess, showName) {
+  const st = workoutStats(sess), W = 1080, H = 1350;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  drawBrand(x, W, H);
+  // título: nome da ficha (até 2 linhas)
+  x.fillStyle = '#a3e635'; x.font = '700 30px system-ui, sans-serif';
+  x.fillText('TREINO CONCLUÍDO', 72, 262);
+  x.fillStyle = '#fafafa'; x.font = '800 56px system-ui, sans-serif';
+  const lines = wrap2(x, sess.name || 'Treino', W - 144);
+  lines.forEach((l, i) => x.fillText(l, 72, 334 + i * 66));
+  let y = 334 + lines.length * 66;
+  const date = sess.date ? new Date(sess.date) : null;
+  const dateTxt = date && !isNaN(date) ? date.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '';
+  const who = showName && subj().profile && subj().profile.name ? String(subj().profile.name).split(' ')[0] : '';
+  x.fillStyle = '#a1a1aa'; x.font = '500 32px system-ui, sans-serif';
+  x.fillText(fitText(x, [who, dateTxt].filter(Boolean).join(' · '), W - 144), 72, y + 6);
+  y += 46;
+  // números do treino (campo que a sessão antiga não tem é omitido)
+  const cells = [];
+  if (st.min) cells.push([st.min + ' min', 'duração']);
+  cells.push([String(st.entries.length), st.entries.length === 1 ? 'exercício' : 'exercícios']);
+  if (st.sets) cells.push([String(st.sets), st.sets === 1 ? 'série' : 'séries']);
+  if (st.vol) cells.push([fmt(st.vol, 0) + ' kg', 'volume total']);
+  const cw = (W - 144 - (cells.length - 1) * 24) / cells.length;
+  cells.forEach(([v, l], i) => {
+    const cx = 72 + i * (cw + 24);
+    x.fillStyle = '#18181b'; x.beginPath(); x.roundRect(cx, y, cw, 138, 24); x.fill();
+    x.strokeStyle = '#27272a'; x.stroke();
+    // fonte encolhe até caber (ex.: "12.400 kg" em 4 células) sem cortar
+    let fs = 46; x.font = '800 ' + fs + 'px system-ui, sans-serif';
+    while (fs > 30 && x.measureText(v).width > cw - 48) { fs -= 4; x.font = '800 ' + fs + 'px system-ui, sans-serif' }
+    x.fillStyle = '#a3e635'; x.fillText(fitText(x, v, cw - 48), cx + 28, y + 68);
+    x.fillStyle = '#d4d4d8'; x.font = '500 26px system-ui, sans-serif';
+    x.fillText(fitText(x, l, cw - 48), cx + 28, y + 110);
+  });
+  y += 138 + 32;
+  // recordes da sessão
+  if (st.prs.length) {
+    x.fillStyle = '#292524'; x.beginPath(); x.roundRect(72, y, W - 144, 84, 24); x.fill();
+    x.strokeStyle = '#a16207'; x.stroke();
+    x.fillStyle = '#facc15'; x.font = '800 34px system-ui, sans-serif';
+    const prTxt = '🏆 ' + st.prs.length + (st.prs.length === 1 ? ' recorde: ' : ' recordes: ') +
+      st.prs.map(p => entryName({ exercise: p.exercise, lib: '' }) + ' ' + fmt(p.load) + ' kg').join(' · ');
+    x.fillText(fitText(x, prTxt, W - 144 - 64), 104, y + 56);
+    y += 84 + 32;
+  }
+  // exercícios principais com a maior carga (ou melhor marca)
+  const room = Math.max(0, Math.floor((H - 130 - y - 26) / 68));
+  const shown = st.top.slice(0, Math.min(room, st.top.length > room ? room - 1 : room));
+  if (shown.length) {
+    x.fillStyle = '#71717a'; x.font = '700 26px system-ui, sans-serif';
+    x.fillText('EXERCÍCIOS', 72, y + 8); y += 26;
+    shown.forEach(e => {
+      y += 68;
+      x.fillStyle = '#fafafa'; x.font = '600 32px system-ui, sans-serif';
+      const best = entryBest(e);
+      x.textAlign = 'right'; x.fillStyle = '#a3e635'; x.font = '800 32px system-ui, sans-serif';
+      if (best) x.fillText(best, W - 72, y);
+      const bw = best ? x.measureText(best).width + 32 : 0;
+      x.textAlign = 'left'; x.fillStyle = '#fafafa'; x.font = '600 32px system-ui, sans-serif';
+      x.fillText(fitText(x, entryName(e), W - 144 - bw), 72, y);
+      x.strokeStyle = '#27272a'; x.beginPath(); x.moveTo(72, y + 22); x.lineTo(W - 72, y + 22); x.stroke();
+    });
+    const rest = st.top.length - shown.length;
+    if (rest > 0) {
+      y += 68; x.fillStyle = '#a1a1aa'; x.font = '500 32px system-ui, sans-serif';
+      x.fillText('+ ' + rest + (rest === 1 ? ' exercício' : ' exercícios'), 72, y);
+    }
+  }
+  return cv;
+}
+
+let wShareBlob = null, wShareUrl = '', wShareSess = null, wShareFile = 'ares-gym-treino.png';
+async function refreshWorkoutPreview() {
+  if (!wShareSess) return;
+  const cv = drawWorkoutCard(wShareSess, $('wShName') && $('wShName').checked);
+  wShareBlob = await new Promise(res => cv.toBlob(res, 'image/png'));
+  if (wShareUrl) URL.revokeObjectURL(wShareUrl);
+  wShareUrl = URL.createObjectURL(wShareBlob);
+  const img = $('wShareImg'); if (img) img.src = wShareUrl;
+}
+// Abre a prévia da imagem de um treino. justFinished muda só o texto:
+// o fluxo de conclusão e a limpeza do treino ativo já aconteceram antes.
+export async function openWorkoutShare(sess, justFinished) {
+  if (!sess) return;
+  wShareSess = sess;
+  wShareFile = 'ares-gym-treino-' + (sess.day || todayKey()) + '.png';
+  const prs = (sess.prs || []).length;
+  C.openSheet(`<h2>${justFinished ? (prs ? 'Treino concluído com recorde! 🏆' : 'Treino concluído! 💪') : 'Imagem do treino'}</h2><p class="muted" style="font-size:12.5px;line-height:1.55">${justFinished ? 'Treino salvo no histórico. ' : ''}A imagem é gerada na hora a partir deste treino — nada fica guardado no servidor. Peso e medidas nunca entram nela.</p>
+  <label class="checkrow"><input type="checkbox" id="wShName" checked> ${subj().self ? 'Mostrar meu primeiro nome' : 'Mostrar o primeiro nome do aluno'}</label>
+  <img id="wShareImg" class="share-img" alt="Prévia da imagem do treino">
+  <div class="footer-actions"><button class="btn" data-act="workoutShareSend">Compartilhar</button><button class="btn secondary" data-act="workoutShareDownload">Baixar imagem</button></div>
+  <button class="btn ghost block" data-act="closeSheet">${justFinished ? 'Continuar' : 'Fechar'}</button>`);
+  $('wShName').addEventListener('change', refreshWorkoutPreview);
+  await refreshWorkoutPreview();
 }
 
 export function renderFase3() {
@@ -185,6 +336,19 @@ export const ACT = {
     if (!shareBlob) return;
     const a = document.createElement('a'); a.href = shareUrl; a.download = 'ares-gym-evolucao-' + todayKey() + '.png';
     document.body.appendChild(a); a.click(); a.remove();
+  },
+  workoutShare: d => { const sess = subj().sessions.find(x => x.id === d.id); if (sess) openWorkoutShare(sess, false) },
+  workoutShareDownload: () => {
+    if (!wShareBlob) return;
+    const a = document.createElement('a'); a.href = wShareUrl; a.download = wShareFile;
+    document.body.appendChild(a); a.click(); a.remove();
+  },
+  workoutShareSend: async () => {
+    if (!wShareBlob) return;
+    const file = new File([wShareBlob], wShareFile, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Meu treino no ARES GYM' }) } catch { /* usuário cancelou */ }
+    } else { ACT.workoutShareDownload(); C.toast('Imagem baixada — é só postar onde quiser.') }
   },
   shareSend: async () => {
     if (!shareBlob) return;
