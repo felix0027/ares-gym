@@ -268,10 +268,141 @@ function drawWorkoutCard(sess, showName) {
   return cv;
 }
 
+
+/* ---- opção "com foto": story 1080×1920, foto só no aparelho ----
+   A foto escolhida é composta no canvas local e nunca é enviada nem
+   guardada: fechar a prévia descarta tudo. */
+function drawCover(x, img, dx, dy, dw, dh) {
+  const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight;
+  const s = Math.max(dw / iw, dh / ih), sw = dw / s, sh = dh / s;
+  x.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, dx, dy, dw, dh);
+}
+function drawWorkoutPhotoCard(sess, showName, photo) {
+  const st = workoutStats(sess), W = 1080, H = 1920;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  // fundo preto com faixas diagonais e filetes verde-neon
+  x.fillStyle = '#050506'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#0d0d10';
+  x.beginPath(); x.moveTo(0, 0); x.lineTo(760, 0); x.lineTo(300, H); x.lineTo(0, H); x.closePath(); x.fill();
+  x.fillStyle = '#101014';
+  x.beginPath(); x.moveTo(W, 0); x.lineTo(W, 520); x.lineTo(560, 0); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(163,230,53,.55)'; x.lineWidth = 4;
+  x.beginPath(); x.moveTo(W - 40, 0); x.lineTo(120, H); x.stroke();
+  x.strokeStyle = 'rgba(163,230,53,.18)';
+  x.beginPath(); x.moveTo(0, 260); x.lineTo(420, 0); x.stroke();
+  const glow = x.createRadialGradient(W - 80, 620, 40, W - 80, 620, 640);
+  glow.addColorStop(0, 'rgba(163,230,53,.14)'); glow.addColorStop(1, 'rgba(163,230,53,0)');
+  x.fillStyle = glow; x.fillRect(0, 0, W, H);
+  // cartão da foto, inclinado à esquerda
+  x.save(); x.translate(330, 730); x.rotate(-0.035);
+  x.shadowColor = 'rgba(0,0,0,.65)'; x.shadowBlur = 48; x.shadowOffsetY = 24;
+  x.fillStyle = '#18181b'; x.beginPath(); x.roundRect(-300, -580, 600, 1160, 36); x.fill();
+  x.shadowColor = 'transparent';
+  x.save(); x.beginPath(); x.roundRect(-300, -580, 600, 1160, 36); x.clip();
+  if (photo) drawCover(x, photo, -300, -580, 600, 1160);
+  x.restore();
+  x.strokeStyle = '#fafafa'; x.lineWidth = 5;
+  x.beginPath(); x.roundRect(-300, -580, 600, 1160, 36); x.stroke();
+  x.restore();
+  // cartão do treino, inclinado e sobreposto à direita
+  x.save(); x.translate(745, 895); x.rotate(0.03);
+  x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 52; x.shadowOffsetY = 26;
+  x.fillStyle = '#0c0c0e'; x.beginPath(); x.roundRect(-305, -490, 610, 980, 36); x.fill();
+  x.shadowColor = 'transparent';
+  x.save(); x.beginPath(); x.roundRect(-305, -490, 610, 980, 36); x.clip();
+  x.fillStyle = '#a3e635'; x.fillRect(-305, -490, 610, 10);
+  const g2 = x.createRadialGradient(300, -360, 30, 300, -360, 520);
+  g2.addColorStop(0, 'rgba(163,230,53,.16)'); g2.addColorStop(1, 'rgba(163,230,53,0)');
+  x.fillStyle = g2; x.fillRect(-305, -490, 610, 980);
+  x.strokeStyle = 'rgba(163,230,53,.10)'; x.lineWidth = 3;
+  x.font = '900 520px system-ui, sans-serif'; x.textAlign = 'right';
+  x.strokeText('A', 330, 470); x.textAlign = 'left';
+  x.restore();
+  x.strokeStyle = '#3f3f46'; x.lineWidth = 2;
+  x.beginPath(); x.roundRect(-305, -490, 610, 980, 36); x.stroke();
+  // cabeçalho do cartão
+  x.save(); x.beginPath(); x.roundRect(-253, -408, 84, 84, 20); x.clip();
+  if (logoImg.complete && logoImg.naturalWidth) x.drawImage(logoImg, -253, -408, 84, 84);
+  else { x.fillStyle = '#000'; x.fillRect(-253, -408, 84, 84); x.fillStyle = '#fff'; x.font = '900 54px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('A', -211, -348); x.textAlign = 'left' }
+  x.restore();
+  x.fillStyle = '#fafafa'; x.font = '800 46px system-ui, sans-serif'; x.fillText('ARES GYM', -148, -362);
+  x.fillStyle = '#a1a1aa'; x.font = '500 26px system-ui, sans-serif'; x.fillText('Treino · Dieta · Evolução', -146, -326);
+  x.fillStyle = '#a3e635'; x.font = '700 28px system-ui, sans-serif'; x.fillText('TREINO CONCLUÍDO', -253, -258);
+  x.fillStyle = '#fafafa'; x.font = '800 52px system-ui, sans-serif';
+  const lines = wrap2(x, sess.name || 'Treino', 506);
+  lines.forEach((l, i) => x.fillText(l, -253, -196 + i * 60));
+  let y = -196 + lines.length * 60;
+  const date = sess.date ? new Date(sess.date) : null;
+  const dateTxt = date && !isNaN(date) ? date.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '';
+  const who = showName && subj().profile && subj().profile.name ? String(subj().profile.name).split(' ')[0] : '';
+  x.fillStyle = '#a1a1aa'; x.font = '500 27px system-ui, sans-serif';
+  x.fillText(fitText(x, [who, dateTxt].filter(Boolean).join(' · '), 506), -253, y);
+  y += 34;
+  const cells = [];
+  if (st.min) cells.push([st.min + ' min', 'duração']);
+  cells.push([String(st.entries.length), st.entries.length === 1 ? 'exercício' : 'exercícios']);
+  if (st.sets) cells.push([String(st.sets), st.sets === 1 ? 'série' : 'séries']);
+  if (st.vol) cells.push([fmt(st.vol, 0) + ' kg', 'volume total']);
+  const perRow = cells.length === 1 ? 1 : 2, cellH = 132, gap = 18;
+  for (let r = 0; r * perRow < cells.length; r++) {
+    const row = cells.slice(r * perRow, r * perRow + perRow);
+    const cw = (506 - (row.length - 1) * gap) / row.length;
+    row.forEach(([v, l], i) => {
+      const cx = -253 + i * (cw + gap), cy = y + r * (cellH + gap);
+      x.fillStyle = '#18181b'; x.beginPath(); x.roundRect(cx, cy, cw, cellH, 22); x.fill();
+      x.strokeStyle = '#27272a'; x.lineWidth = 2; x.stroke();
+      let fs = 54; x.font = '800 ' + fs + 'px system-ui, sans-serif';
+      while (fs > 32 && x.measureText(v).width > cw - 48) { fs -= 3; x.font = '800 ' + fs + 'px system-ui, sans-serif' }
+      x.fillStyle = '#a3e635'; x.fillText(fitText(x, v, cw - 48), cx + 26, cy + 70);
+      x.fillStyle = '#d4d4d8'; x.font = '500 26px system-ui, sans-serif';
+      x.fillText(fitText(x, l, cw - 48), cx + 26, cy + 108);
+    });
+  }
+  y += Math.ceil(cells.length / perRow) * (cellH + gap) - gap + 24;
+  if (st.prs.length) {
+    x.fillStyle = '#292524'; x.beginPath(); x.roundRect(-253, y, 506, 76, 22); x.fill();
+    x.strokeStyle = '#a16207'; x.lineWidth = 2; x.stroke();
+    x.fillStyle = '#facc15'; x.font = '800 30px system-ui, sans-serif';
+    const prTxt = '🏆 ' + st.prs.length + (st.prs.length === 1 ? ' recorde: ' : ' recordes: ') +
+      st.prs.map(p => entryName({ exercise: p.exercise, lib: '' }) + ' ' + fmt(p.load) + ' kg').join(' · ');
+    x.fillText(fitText(x, prTxt, 446), -223, y + 50);
+    y += 100;
+  }
+  const fy = Math.max(y + 16, 268);
+  x.strokeStyle = '#27272a'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(-253, fy); x.lineTo(253, fy); x.stroke();
+  x.fillStyle = '#fafafa'; x.font = '800 36px system-ui, sans-serif';
+  x.fillText(st.prs.length ? 'Recorde batido. Segue o jogo.' : 'Mais um treino entregue.', -253, fy + 58);
+  x.fillStyle = '#a1a1aa'; x.font = '500 26px system-ui, sans-serif';
+  x.fillText('Constância vence motivação.', -253, fy + 100);
+  x.fillStyle = '#71717a'; x.font = '500 24px system-ui, sans-serif';
+  x.fillText('@treinecom.ares', -253, fy + 148);
+  x.restore();
+  // fechamento embaixo: frase + logo
+  x.textAlign = 'center';
+  x.strokeStyle = '#3f3f46'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(70, 1588); x.lineTo(300, 1588); x.moveTo(780, 1588); x.lineTo(1010, 1588); x.stroke();
+  x.fillStyle = '#fafafa'; x.font = '600 40px system-ui, sans-serif';
+  x.fillText('D I S C I P L I N A   É   O   Q U E', W / 2, 1602);
+  x.fillStyle = '#a3e635'; x.font = '800 46px system-ui, sans-serif';
+  x.fillText('T E   F A Z   E V O L U I R', W / 2, 1668);
+  x.save(); x.beginPath(); x.roundRect(W / 2 - 252, 1736, 104, 104, 26); x.clip();
+  if (logoImg.complete && logoImg.naturalWidth) x.drawImage(logoImg, W / 2 - 252, 1736, 104, 104);
+  else { x.fillStyle = '#000'; x.fillRect(W / 2 - 252, 1736, 104, 104); x.fillStyle = '#fff'; x.font = '900 68px system-ui, sans-serif'; x.fillText('A', W / 2 - 200, 1812) }
+  x.restore();
+  x.textAlign = 'left'; x.fillStyle = '#fafafa'; x.font = '800 62px system-ui, sans-serif';
+  x.fillText('ARES GYM', W / 2 - 116, 1808);
+  return cv;
+}
+
 let wShareBlob = null, wShareUrl = '', wShareSess = null, wShareFile = 'ares-gym-treino.png';
+let wShareMode = 'padrao', wSharePhoto = null;
 async function refreshWorkoutPreview() {
   if (!wShareSess) return;
-  const cv = drawWorkoutCard(wShareSess, $('wShName') && $('wShName').checked);
+  const showName = $('wShName') && $('wShName').checked;
+  const cv = wShareMode === 'foto' && wSharePhoto ? drawWorkoutPhotoCard(wShareSess, showName, wSharePhoto) : drawWorkoutCard(wShareSess, showName);
+  const imgEl = $('wShareImg'); if (imgEl) imgEl.classList.toggle('story', wShareMode === 'foto' && !!wSharePhoto);
   wShareBlob = await new Promise(res => cv.toBlob(res, 'image/png'));
   if (wShareUrl) URL.revokeObjectURL(wShareUrl);
   wShareUrl = URL.createObjectURL(wShareBlob);
@@ -281,15 +412,30 @@ async function refreshWorkoutPreview() {
 // o fluxo de conclusão e a limpeza do treino ativo já aconteceram antes.
 export async function openWorkoutShare(sess, justFinished) {
   if (!sess) return;
-  wShareSess = sess;
+  wShareSess = sess; wShareMode = 'padrao'; wSharePhoto = null;
   wShareFile = 'ares-gym-treino-' + (sess.day || todayKey()) + '.png';
   const prs = (sess.prs || []).length;
   C.openSheet(`<h2>${justFinished ? (prs ? 'Treino concluído com recorde! 🏆' : 'Treino concluído! 💪') : 'Imagem do treino'}</h2><p class="muted" style="font-size:12.5px;line-height:1.55">${justFinished ? 'Treino salvo no histórico. ' : ''}A imagem é gerada na hora a partir deste treino — nada fica guardado no servidor. Peso e medidas nunca entram nela.</p>
   <label class="checkrow"><input type="checkbox" id="wShName" checked> ${subj().self ? 'Mostrar meu primeiro nome' : 'Mostrar o primeiro nome do aluno'}</label>
+  <div class="seg" role="tablist" aria-label="Modelo da imagem"><button id="wModePadrao" class="on" data-act="workoutShareMode" data-m="padrao">Padrão</button><button id="wModeFoto" data-act="workoutShareMode" data-m="foto">Com foto 📸</button></div>
+  <input type="file" id="wPhotoFile" accept="image/*" class="hidden">
+  <button id="wPhotoSwap" class="btn secondary block hidden" data-act="workoutSharePhotoPick" style="margin-top:10px">Trocar a foto</button>
+  <p id="wPhotoNote" class="muted hidden" style="font-size:12px;line-height:1.5;margin-top:8px">A foto é montada no seu aparelho e não é enviada para o servidor.</p>
   <img id="wShareImg" class="share-img" alt="Prévia da imagem do treino">
   <div class="footer-actions"><button class="btn" data-act="workoutShareSend">Compartilhar</button><button class="btn secondary" data-act="workoutShareDownload">Baixar imagem</button></div>
   <button class="btn ghost block" data-act="closeSheet">${justFinished ? 'Continuar' : 'Fechar'}</button>`);
   $('wShName').addEventListener('change', refreshWorkoutPreview);
+  $('wPhotoFile').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!file) { if (!wSharePhoto) ACT.workoutShareMode({ m: 'padrao' }); return }
+    try {
+      // imageOrientation: respeita a orientação EXIF da foto do celular
+      try { wSharePhoto = await createImageBitmap(file, { imageOrientation: 'from-image' }) }
+      catch { wSharePhoto = await createImageBitmap(file).catch(() => new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = URL.createObjectURL(file) })) }
+      $('wPhotoSwap').classList.remove('hidden');
+      await refreshWorkoutPreview();
+    } catch { C.toast('Não consegui abrir essa foto. Tente outra.'); if (!wSharePhoto) ACT.workoutShareMode({ m: 'padrao' }) }
+  });
   await refreshWorkoutPreview();
 }
 
@@ -429,6 +575,17 @@ export const ACT = {
       try { await navigator.share({ files: [file], title: 'Meu cardio no ARES GYM' }) } catch { /* usuário cancelou */ }
     } else { ACT.cardioShareDownload(); C.toast('Imagem baixada — é só postar onde quiser.') }
   },
+  workoutShareMode: d => {
+    wShareMode = d.m === 'foto' ? 'foto' : 'padrao';
+    const bp = $('wModePadrao'), bf = $('wModeFoto');
+    if (bp) bp.classList.toggle('on', wShareMode === 'padrao');
+    if (bf) bf.classList.toggle('on', wShareMode === 'foto');
+    const note = $('wPhotoNote'); if (note) note.classList.toggle('hidden', wShareMode !== 'foto');
+    const swap = $('wPhotoSwap'); if (swap) swap.classList.toggle('hidden', !(wShareMode === 'foto' && wSharePhoto));
+    if (wShareMode === 'foto' && !wSharePhoto) { const i = $('wPhotoFile'); if (i) i.click() }
+    refreshWorkoutPreview();
+  },
+  workoutSharePhotoPick: () => { const i = $('wPhotoFile'); if (i) i.click() },
   workoutShareDownload: () => {
     if (!wShareBlob) return;
     const a = document.createElement('a'); a.href = wShareUrl; a.download = wShareFile;
