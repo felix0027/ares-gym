@@ -83,11 +83,13 @@ function cleanOldExtraDrafts() {
    Guarda ficha, exercício atual, rolagem e descanso. Some ao concluir,
    descartar ou sair da conta; navegar para outra aba NÃO apaga. */
 const activeWorkoutKey = uid => 'aresActiveWorkout:' + uid;
+let guidedOn = false, guidedEid = null; // treino guiado: um exercício por vez
 function readActiveWorkout() {
   if (!me) return null;
   try { const x = JSON.parse(localStorage.getItem(activeWorkoutKey(me.uid))); return x && x.sel ? x : null } catch { return null }
 }
 function clearActiveWorkout(uid) {
+  guidedOn = false; guidedEid = null;
   try { localStorage.removeItem(activeWorkoutKey(uid || (me && me.uid))) } catch { }
 }
 function currentExerciseId() {
@@ -106,6 +108,7 @@ function saveActiveWorkout(patch, force) {
     ...(same ? prev : {}), sel, day: todayKey(), updatedAt: Date.now(),
     eid: currentExerciseId() || (same ? prev.eid : null) || null,
     scrollY: page === 'workouts' ? Math.round(window.scrollY || 0) : (same ? prev.scrollY || 0 : 0),
+    guidedOn, guidedEid,
     ...(patch || {})
   };
   try { localStorage.setItem(activeWorkoutKey(me.uid), JSON.stringify(next)) } catch { }
@@ -137,7 +140,7 @@ function draftActiveSel() {
 function restoreActiveWorkout() {
   if (!me || !subj || !subj.self || !selfRole(me.role)) return null;
   const m = readActiveWorkout();
-  if (m && validActiveSel(m.sel, m.day)) { sel = m.sel; return m }
+  if (m && validActiveSel(m.sel, m.day)) { sel = m.sel; guidedOn = !!m.guidedOn; guidedEid = m.guidedEid || m.eid || null; return m }
   if (m) clearActiveWorkout();
   const id = draftActiveSel();
   if (!id) return null;
@@ -161,7 +164,8 @@ function applyActiveWorkout(m) {
     else saveActiveWorkout({ rest: null }); // descanso acabou com a tela apagada: sem apito atrasado
   }
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (m.scrollY > 0) window.scrollTo({ top: m.scrollY });
+    if (guidedOn) window.scrollTo({ top: 0 });
+    else if (m.scrollY > 0) window.scrollTo({ top: m.scrollY });
     else if (m.eid) { const el = document.querySelector('.exercise[data-eid="' + CSS.escape(String(m.eid)) + '"]'); if (el) el.scrollIntoView({ block: 'center' }) }
   }));
 }
@@ -501,6 +505,55 @@ function lastLine(e, self) {
   if (t === 'reps') return `${w}: ${lp.en.setsData && lp.en.setsData.length ? lp.en.setsData.map(x => fmt(num(x.kg)) + '×' + x.reps).join(' · ') : fmt(num(lp.en.load)) + ' kg × ' + (lp.en.reps || '—')} (${ago(lp.date)})`;
   return lp.en.setsData && lp.en.setsData.length ? `${self ? 'Última vez' : 'Último registro'}: ${lp.en.setsData.map(x => E.fmtRow(t, x)).join(' · ')} (${ago(lp.date)})` : '';
 }
+
+/* ---- treino guiado: um exercício por vez ----
+   Reaproveita o mesmo rascunho (séries/carga), o mesmo descanso e o
+   marcador de treino ativo: fechar/bloquear volta ao mesmo exercício. */
+const exIsDone = (e, d) => { const n = nSets(e), a = (d && d.sets[e.id]) || []; return n > 0 && a.length >= n && a.slice(0, n).every(x => x.done) };
+function guidedIndex(list, d) {
+  const byId = list.findIndex(e => e.id === guidedEid);
+  if (byId >= 0) return byId;
+  const cur = list.findIndex(e => !exIsDone(e, d));
+  return cur >= 0 ? cur : list.length - 1;
+}
+function renderGuided(day, list, d) {
+  const box = $('guidedBox'); if (!box) return;
+  const started = !!(d && d.startedAt && keyOf(new Date(d.startedAt)) === todayKey());
+  if (!guidedOn) {
+    box.innerHTML = `<button class="btn block guided-start" data-act="guidedStart">${started ? '▶ Continuar treino guiado' : '▶ Iniciar treino guiado'}<small>Um exercício por vez, sem rolar a lista</small></button>`;
+    return;
+  }
+  let tot = 0, done = 0;
+  list.forEach(e => { const n = nSets(e); tot += n; ((d && d.sets[e.id]) || []).forEach((r, s) => { if (s < n && r.done) done++ }) });
+  const allDone = list.every(e => exIsDone(e, d));
+  const i = guidedIndex(list, d), e = list[i];
+  if (e) guidedEid = e.id;
+  const dots = list.map((x, j) => `<button class="gdot ${exIsDone(x, d) ? 'done' : ''} ${j === i && !allDone ? 'now' : ''}" data-act="guidedGo" data-eid="${esc(safeId(x.id))}" aria-label="Exercício ${j + 1}: ${esc(x.name)}">${exIsDone(x, d) ? '✓' : j + 1}</button>`).join('');
+  const head = `<div class="guided-top"><span>Exercício ${allDone ? list.length : i + 1} de ${list.length} · ${done}/${tot} séries</span><button class="btn small ghost" data-act="guidedOff">Ver lista</button></div><div class="progress guided-bar"><div style="width:${tot ? done / tot * 100 : 0}%"></div></div><div class="gdots">${dots}</div>`;
+  if (allDone) {
+    box.innerHTML = `<div class="guided exercise done">${head}<div class="guided-finish"><div class="guided-emoji" aria-hidden="true">🎉</div><h3>Treino completo!</h3><p class="muted">Todas as séries marcadas. Conclua para salvar no histórico e gerar a imagem.</p><button class="btn block guided-done-btn" data-act="finish">Concluir treino</button><button class="btn ghost block" data-act="guidedOff">Revisar na lista</button></div></div>`;
+    return;
+  }
+  const t = E.typeOf(e), cols = COLS[t] || COLS.reps, rows = nSets(e), arr = (d && d.sets[e.id]) || [];
+  const curSet = arr.findIndex((r, s) => s < rows && !r.done);
+  const nextSet = curSet >= 0 ? curSet : Math.min(rows - 1, arr.length);
+  let rh = '';
+  for (let s = 0; s < rows; s++) {
+    const r = arr[s] || {};
+    rh += `<div class="setrow c${cols.length} ${r.done ? 'on' : ''} ${s === nextSet && !r.done ? 'next' : ''}"><span class="sn">${s + 1}</span>${cols.map(([f, l, m]) => `<input class="setin" inputmode="${m}" data-eid="${esc(safeId(e.id))}" data-s="${esc(s)}" data-f="${esc(f)}" value="${esc(r[f] || '')}" placeholder="${esc(ph(e, f, s))}" aria-label="${l} série ${s + 1}">`).join('')}<label class="chk"><input type="checkbox" class="setchk" data-eid="${esc(safeId(e.id))}" data-s="${esc(s)}" ${r.done ? 'checked' : ''} aria-label="Série ${s + 1} concluída"><span></span></label></div>`;
+  }
+  const lib = exFor(e), lastTxt = lastLine(e, true), nv = (d && d.notes && d.notes[e.id]) || '';
+  const multi = t === 'reps' || t === 'time';
+  const tools = (t === 'interval' ? `<button class="btn small" data-act="ivStart" data-eid="${esc(safeId(e.id))}">Iniciar intervalos</button>` : '') + (t === 'time' && num(e.secs) ? `<button class="btn small secondary" data-act="timeStart" data-s="${esc(e.secs)}">Cronômetro ${esc(e.secs)}s</button>` : '') + (multi ? `<button class="btn small ghost" data-act="addSet" data-eid="${esc(safeId(e.id))}">+ série</button>${rows > 1 ? `<button class="btn small ghost" data-act="rmSet" data-eid="${esc(safeId(e.id))}">− série</button>` : ''}` : '');
+  box.innerHTML = `<div class="guided exercise current" data-eid="${esc(safeId(e.id))}">${head}
+    <button class="guided-photo" data-act="demo" data-eid="${esc(safeId(e.id))}" aria-label="Ver demonstração de ${esc(e.name)}">${e.video ? thumbHTML(e) : lib ? demoHTML(lib) : '<span class="guided-nophoto">Ver demonstração</span>'}</button>
+    <div class="guided-info"><span class="gtag now">AGORA</span>${e.extra ? '<span class="gtag">EXTRA</span>' : ''}${e.group ? `<span class="gtag">${esc(e.group)}</span>` : ''}<h3>${esc(e.name)}</h3><p class="exsum">${esc(E.exSummary(e))}</p>${e.note ? `<p class="obs">${esc(e.note)}</p>` : ''}${lastTxt ? `<p class="last">${esc(lastTxt)}</p>` : ''}</div>
+    <div class="sets"><div class="sethead c${cols.length}"><span>#</span>${cols.map(c => `<span>${c[1]}</span>`).join('')}<span>OK</span></div>${rh}${tools ? `<div class="set-actions">${tools}</div>` : ''}</div>
+    <button class="btn block guided-done-btn" data-act="guidedDone" data-eid="${esc(safeId(e.id))}" data-s="${esc(nextSet)}">✓ Concluir série ${nextSet + 1} de ${rows}</button>
+    <div class="guided-nav"><button class="btn secondary" data-act="guidedPrev" ${i <= 0 ? 'disabled' : ''}>← Anterior</button><button class="btn secondary" data-act="guidedNext" ${i >= list.length - 1 ? 'disabled' : ''}>Pular →</button></div>
+    <details class="note" ${nv ? 'open' : ''}><summary>Anotação deste exercício${nv ? ' ·' : ''}</summary><textarea class="wide-input" data-exnote="${esc(safeId(e.id))}" placeholder="Ex.: sentei o banco no 4, senti o ombro…">${esc(nv)}</textarea></details>
+  </div>`;
+}
 function renderWorkouts() {
   const self = subj.self, edit = subj.canEdit, days = subj.plan.days; setSelDefault(); const day = curDay(), extra = isExtraDay();
   $('wTitle').textContent = self ? 'Meus treinos' : 'Treinos do aluno'; $('wEyebrow').textContent = self ? 'Planejamento' : 'Ficha do aluno';
@@ -520,7 +573,7 @@ function renderWorkouts() {
   $('dayMenuBtn').classList.toggle('hidden', !day || (!edit && !extra));
   $('wp').classList.toggle('hidden', !self || !day); $('wFooter').classList.toggle('hidden', !self || !day);
   if ($('wExtraBtn')) $('wExtraBtn').textContent = extra ? '+ Exercício no treino extra' : '+ Exercício extra (só neste treino)';
-  if (!day) { $('exerciseList').innerHTML = `<div class="empty">${edit ? 'Nenhum dia de treino ainda. Toque em “＋ Novo dia”, use um modelo ou cole um treino pronto.' : 'Seu professor ainda não montou o seu treino. Você pode montar um treino extra só para hoje.'}</div>`; return }
+  if (!day) { if ($('guidedBox')) $('guidedBox').innerHTML = ''; $('exerciseList').classList.remove('hidden'); $('exerciseList').innerHTML = `<div class="empty">${edit ? 'Nenhum dia de treino ainda. Toque em “＋ Novo dia”, use um modelo ou cole um treino pronto.' : 'Seu professor ainda não montou o seu treino. Você pode montar um treino extra só para hoje.'}</div>`; return }
   const d = S().drafts[sel] || { sets: {}, notes: {} };
   $('sessNote').value = d.note || '';
   const exList = allEx();
@@ -540,6 +593,7 @@ function renderWorkouts() {
     const tools = (t === 'interval' ? `<button class="btn small" data-act="ivStart" data-eid="${esc(safeId(e.id))}">Iniciar intervalos</button>` : '') + (t === 'time' && num(e.secs) ? `<button class="btn small secondary" data-act="timeStart" data-s="${esc(e.secs)}">Cronômetro ${esc(e.secs)}s</button>` : '') + (multi ? `<button class="btn small ghost" data-act="addSet" data-eid="${esc(safeId(e.id))}">+ série</button>${rows > 1 ? `<button class="btn small ghost" data-act="rmSet" data-eid="${esc(safeId(e.id))}">− série</button>` : ''}` : '');
     return `<div class="exercise ${all ? 'done' : ''} ${i === curIdx ? 'current' : ''}" data-eid="${esc(safeId(e.id))}">${head}<div class="sets"><div class="sethead c${cols.length}"><span>#</span>${cols.map(c => `<span>${c[1]}</span>`).join('')}<span>OK</span></div>${rh}${tools ? `<div class="set-actions">${tools}</div>` : ''}</div><details class="note" ${nv ? 'open' : ''}><summary>Anotação deste exercício${nv ? ' ·' : ''}</summary><textarea class="wide-input" data-exnote="${esc(safeId(e.id))}" placeholder="Ex.: sentei o banco no 4, senti o ombro…">${esc(nv)}</textarea></details></div>`;
   }).join('') || `<div class="empty">${extra ? 'Nenhum exercício ainda. Toque em “+ Exercício” e escolha na biblioteca ou digite o nome.' : edit ? 'Nenhum exercício nesta ficha. Toque em “+ Exercício”.' : 'Esta ficha ainda não tem exercícios.'}</div>`;
+  if (self && exList.length) { renderGuided(day, exList, d); $('exerciseList').classList.toggle('hidden', guidedOn) } else { if ($('guidedBox')) $('guidedBox').innerHTML = ''; $('exerciseList').classList.remove('hidden') }
   updateWP();
 }
 function updateWP() {
@@ -1219,7 +1273,7 @@ const ACT = {
   studentFilter: d => { studentFilter = d.f; renderStudents() },
   subEdit: d => subSheet(d.id), subSave: d => saveSubscription(d.id), subPaid: d => markPaid(d.id), subCharge: d => copyCharge(d.id),
   subRemove: async d => { const u = usersCache.find(x => x.uid === d.id); if (!confirm('Remover a mensalidade de ' + (u ? u.name : 'esta pessoa') + '? Ela volta a ter acesso sem cobrança.')) return; try { await deleteSubscription(d.id); subsCache = subsCache.filter(s => s.userId !== d.id); closeSheet(); renderFinance(); toast('Mensalidade removida.') } catch (e) { toast(errMsg(e)) } },
-  selDay: d => { sel = d.id; if (subj && subj.self && (readActiveWorkout() || (S().drafts[sel] && S().drafts[sel].startedAt))) saveActiveWorkout({ scrollY: 0 }); renderWorkouts() },
+  selDay: d => { sel = d.id; guidedEid = null; if (subj && subj.self && (readActiveWorkout() || (S().drafts[sel] && S().drafts[sel].startedAt))) saveActiveWorkout({ scrollY: 0 }); renderWorkouts() },
   newDay: () => dayForm('Novo dia de treino', '', 'saveNewDay', 'auto'),
   saveNewDay: () => { const n = $('dName').value.trim(); if (!n) return; const day = { id: uid(), name: n, weekday: readWeekday(n), exercises: [] }; subj.plan.days.push(day); sel = day.id; savePlan(); closeSheet(); renderWorkouts() },
   dayMenu: () => isExtraDay()
@@ -1254,6 +1308,12 @@ const ACT = {
   rmSet: d => { const e = findEx(d.eid), n = nSets(e); if (n <= 1) return; const dr = draftOf(); dr.n[e.id] = n - 1; if (dr.sets[e.id]) dr.sets[e.id].length = Math.min(dr.sets[e.id].length, n - 1); saveState(); renderWorkouts() },
   clearDraft: () => { if (!confirm(isExtraDay() ? 'Descartar o treino extra de hoje?' : 'Limpar todos os campos deste treino?')) return; const wasExtra = isExtraDay(); delete S().drafts[sel]; clearActiveWorkout(); if (wasExtra) { sel = null; setSelDefault() } saveStateNow(); renderWorkouts() },
   finish: () => finishWorkout(),
+  guidedStart: () => { touch(); guidedOn = true; guidedEid = currentExerciseId() || guidedEid; saveActiveWorkout(null, true); renderWorkouts(); window.scrollTo({ top: 0, behavior: 'smooth' }) },
+  guidedOff: () => { guidedOn = false; saveActiveWorkout(); renderWorkouts() },
+  guidedGo: d => { guidedEid = d.eid; saveActiveWorkout(); renderWorkouts() },
+  guidedPrev: () => { const list = allEx(), i = guidedIndex(list, S().drafts[sel] || { sets: {} }); if (i > 0) { guidedEid = list[i - 1].id; saveActiveWorkout(); renderWorkouts() } },
+  guidedNext: () => { const list = allEx(), i = guidedIndex(list, S().drafts[sel] || { sets: {} }); if (i < list.length - 1) { guidedEid = list[i + 1].id; saveActiveWorkout(); renderWorkouts() } },
+  guidedDone: d => { const chk = document.querySelector('#guidedBox .setchk[data-eid="' + CSS.escape(String(d.eid)) + '"][data-s="' + CSS.escape(String(d.s)) + '"]'); if (chk && !chk.checked) chk.click() },
   demo: d => { const e = findEx(d.eid); if (e && (e.video || e.howto)) { F.customDetail(e); return } const x = e && exFor(e); if (x) detailSheet(x.id, d.eid); else if (subj.canEdit) pickSheet('swap', d.eid); else toast(X.state === 'ok' ? 'Sem demonstração para este exercício.' : 'Carregando demonstrações…') },
   openEx: d => detailSheet(d.id), fav: (d, el) => { const f = favs(), i = f.indexOf(d.id); if (i >= 0) f.splice(i, 1); else f.push(d.id); setFavs(f); el.textContent = f.includes(d.id) ? '★' : '☆'; if (page === 'library') renderLibResults() },
   translate: async (d, el) => {
@@ -1349,6 +1409,11 @@ document.addEventListener('change', e => {
       if (prev > 0 && num(r.kg) > prev) { prCelebrated.add(eid); celebratePR(ex.name, num(r.kg), prev) }
     }
     if (t.checked && S().settings.autoRest && (ty === 'reps' || ty === 'time') && !midGroup) { ac(); startRest(S().settings.rest) }
+    if (guidedOn) {
+      if (t.checked && exIsDone(ex, draftOf())) { const nxt = allEx().find(x => !exIsDone(x, draftOf())); guidedEid = nxt ? nxt.id : eid; if (nxt) toast('Exercício concluído! Próximo: ' + nxt.name) }
+      else guidedEid = eid;
+      saveActiveWorkout(); renderWorkouts();
+    }
   }
   else if (t.id === 'exSel') EV.renderExChart();
   else if (t.id === 'libEquip') { lib.equip = t.value; lib.shown = 24; renderLibResults() } else if (t.id === 'libLevel') { lib.level = t.value; lib.shown = 24; renderLibResults() }

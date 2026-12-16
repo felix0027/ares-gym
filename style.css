@@ -859,3 +859,30 @@ h1,h2,h3{text-wrap:balance}
 .logo,.landing-logo{background:#000;overflow:hidden;padding:0}
 .logo img,.landing-logo img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 [data-theme=light] .logo{background:#000}
+
+/* ---------- treino guiado: um exercício por vez ---------- */
+.guided-start{display:grid;gap:2px;min-height:64px;font-size:17px;margin-bottom:14px}
+.guided-start small{font-size:12px;font-weight:600;opacity:.75}
+.guided{display:grid;gap:14px;margin-bottom:14px}
+.guided-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:750}
+.guided-bar{height:10px}
+.gdots{display:flex;gap:6px;flex-wrap:wrap}
+.gdot{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--mut);font-weight:800;font-size:13px;cursor:pointer}
+.gdot.done{border-color:var(--ac);color:var(--ac2)}
+.gdot.now{background:var(--ac);color:var(--on-ac);border-color:var(--ac)}
+.guided-photo{border:0;padding:0;background:transparent;cursor:pointer;border-radius:18px;overflow:hidden;width:100%}
+.guided-photo .demo{height:min(46vw,300px);border-radius:18px}
+.guided-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.guided-nophoto{display:grid;place-items:center;min-height:120px;border:1px dashed var(--line);border-radius:18px;color:var(--mut);font-weight:700}
+.guided-info h3{font-size:26px;line-height:1.15;margin:8px 0 4px;letter-spacing:-.03em}
+.guided .setrow{min-height:58px}
+.guided .setin{font-size:19px;min-height:52px;text-align:center;font-weight:750}
+.guided .chk span{width:40px;height:40px}
+.guided-done-btn{min-height:64px;font-size:18px}
+.guided-nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.guided-nav .btn{min-height:54px;font-size:15px}
+.guided-nav .btn:disabled{opacity:.35}
+.guided-finish{display:grid;gap:12px;text-align:center;padding:10px 0}
+.guided-finish h3{font-size:28px;margin:0}
+.guided-emoji{font-size:54px;line-height:1}
+@media(min-width:760px){.guided-photo .demo{height:320px}}
